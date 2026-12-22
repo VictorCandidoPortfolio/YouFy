@@ -55,6 +55,35 @@ indica duplicatas, itens indisponíveis e playlists parciais ou vazias.
 O yt-dlp consulta somente metadados nessa etapa. A seleção fica na tela
 durante a revisão.
 
+### Prévia e conversão individual
+
+Selecione os vídeos válidos, ajuste a taxa de bits e informe início e fim em
+segundos para cada recorte. Deixe os dois campos vazios para usar o áudio
+integral. Clique em **Validar prévia** e confira o aviso de qualidade. Você
+pode manter a escolha marcando a confirmação do item ou ajustar os valores e
+validar novamente. Clique em **Confirmar prévia** e depois em **Enviar à fila**.
+Se houver itens inválidos, revise os diagnósticos da prévia: o envio inclui
+apenas os itens válidos e confirmados.
+
+### Fila
+
+A área **Fila** mostra o estado e o progresso atualizados por SSE. Você pode
+navegar para outra área durante o processamento, cancelar uma tarefa pendente
+ou ativa e tentar novamente uma tarefa com falha. Cada nova tentativa preserva
+o registro anterior. O executor admite até duas conversões simultâneas.
+
+Ao fechar o aplicativo normalmente, as tarefas ativas são canceladas e as
+pendentes ficam no SQLite para a próxima inicialização. Depois de uma
+interrupção inesperada, uma conversão ativa aparece como falha recuperável,
+salvo quando já havia um pedido de cancelamento. Nesta fase, a conclusão indica
+que o MP3 temporário foi verificado. Publicação, download e ZIP são da Fase 6.
+
+Para verificar a codificação individual com mídia sintética, execute
+`.\mvnw.cmd -Dtest=Mp3EncoderTest test` em `backend/` depois de instalar os
+binários de mídia com `scripts/verify-setup.ps1 -DownloadMedia`. O teste gera
+um áudio de 40 segundos, codifica o MP3 integral e o recorte de 10 a 30 segundos,
+e confere os dois arquivos com ffprobe.
+
 Para validar separadamente o contrato, a prontidão e a persistência, rode
 `.\mvnw.cmd verify` em `backend/`. Na raiz, compile com
 `npm.cmd run build:electron` e rode `npm.cmd run test:electron` para verificar

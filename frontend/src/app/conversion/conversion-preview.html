@@ -1,0 +1,44 @@
+<section aria-label="Prévia de conversão">
+  <h3>Prévia de conversão</h3>
+  @for (item of selection(); track item.id) {
+    <fieldset>
+      <legend>{{ item.title || item.url }}</legend>
+      <label>Taxa de bits
+        <select [value]="draft(item.id).quality" (change)="update(item.id, {quality: +$any($event.target).value})">
+          @for (rate of rates; track rate) {
+            <option [value]="rate" [selected]="draft(item.id).quality === rate">{{ rate }} kb/s</option>
+          }
+        </select>
+      </label>
+      <label>Início (s)
+        <input type="number" min="0" step="0.001" [value]="draft(item.id).start"
+               (input)="update(item.id, {start: $any($event.target).value})">
+      </label>
+      <label>Fim (s)
+        <input type="number" min="0" step="0.001" [value]="draft(item.id).end"
+               (input)="update(item.id, {end: $any($event.target).value})">
+      </label>
+    </fieldset>
+  }
+  <p>Deixe início e fim vazios para usar o áudio integral.</p>
+  <button type="button" [disabled]="busy()" (click)="preview()">Validar prévia</button>
+  @if (busy()) { <p role="status">Validando configuração…</p> }
+  @if (error()) { <p role="alert">{{ error() }}</p> }
+  @if (current(); as result) {
+    @for (item of result.items; track item.importItemId) {
+      <p><strong>{{ title(item.importItemId) }}</strong></p>
+      @for (problem of item.errors; track problem) { <p role="alert">{{ label(problem) }}</p> }
+      @for (warning of item.warnings; track warning) { <p>{{ label(warning) }}</p> }
+      @if (!item.errors.length && item.warnings.length) {
+        <label><input type="checkbox" (change)="acknowledge(item.importItemId, $any($event.target).checked)">
+          Manter a qualidade escolhida
+        </label>
+      }
+    }
+    <div><button type="button" (click)="confirm()">Confirmar prévia</button></div>
+    @if (confirmed()) {
+      <button type="button" [disabled]="sending()" (click)="send()">Enviar à fila</button>
+    }
+  }
+  @if (submissionFeedback()) { <p role="status">{{ submissionFeedback() }}</p> }
+</section>

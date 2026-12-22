@@ -84,8 +84,8 @@ class LoopbackFilter extends OncePerRequestFilter {
             reject(response, 403, "ACCESS_DENIED", "Acesso local negado.");
             return;
         }
-        boolean importUpload = "POST".equals(request.getMethod()) && "/api/v1/imports".equals(request.getRequestURI());
-        if (!importUpload && (request.getContentLengthLong() > 0 || request.getHeader("Transfer-Encoding") != null)) {
+        boolean jsonUpload = "POST".equals(request.getMethod()) && acceptsJson(request);
+        if (!jsonUpload && (request.getContentLengthLong() > 0 || request.getHeader("Transfer-Encoding") != null)) {
             reject(response, 413, "REQUEST_TOO_LARGE", "A requisição não aceita conteúdo.");
             return;
         }
@@ -93,10 +93,12 @@ class LoopbackFilter extends OncePerRequestFilter {
     }
 
     private void preflight(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        boolean importing = "/api/v1/imports".equals(request.getRequestURI());
-        boolean post = importing && headers(request, "Access-Control-Request-Method").equals(List.of("POST"));
-        var permittedHeaders = post ? java.util.Set.of("x-youfy-session", "content-type")
-            : java.util.Set.of("x-youfy-session");
+        String path = request.getRequestURI();
+        boolean post = (acceptsJson(request) || path.matches("/api/v1/tasks/[0-9a-fA-F-]{36}/(?:cancel|retry)"))
+            && headers(request, "Access-Control-Request-Method").equals(List.of("POST"));
+        var permittedHeaders = new java.util.HashSet<>(java.util.Set.of("x-youfy-session"));
+        if (post && acceptsJson(request)) permittedHeaders.add("content-type");
+        if (post && "/api/v1/tasks".equals(path)) permittedHeaders.add("idempotency-key");
         var requestedHeaders = headers(request, "Access-Control-Request-Headers").stream()
             .flatMap(header -> java.util.Arrays.stream(header.split(",")))
             .map(header -> header.strip().toLowerCase(java.util.Locale.ROOT))
@@ -107,12 +109,16 @@ class LoopbackFilter extends OncePerRequestFilter {
             return;
         }
         response.setHeader("Access-Control-Allow-Methods", post ? "POST" : "GET");
-        response.setHeader("Access-Control-Allow-Headers", post ? SESSION_HEADER + ", Content-Type" : SESSION_HEADER);
+        response.setHeader("Access-Control-Allow-Headers", String.join(", ", permittedHeaders));
         response.setStatus(204);
     }
 
     private static List<String> headers(HttpServletRequest request, String name) {
         return Collections.list(request.getHeaders(name));
+    }
+
+    private static boolean acceptsJson(HttpServletRequest request) {
+        return java.util.Set.of("/api/v1/imports", "/api/v1/tasks/preview", "/api/v1/tasks").contains(request.getRequestURI());
     }
 
     private void reject(HttpServletResponse response, int status, String code, String message) throws IOException {

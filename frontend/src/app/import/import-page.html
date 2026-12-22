@@ -26,3 +26,6 @@
     }
   </ul>
 }
+@if (conversionSelection().length) {
+  <youfy-conversion-preview [selection]="conversionSelection()" />
+}

@@ -70,6 +70,23 @@ class ImportHttpTest {
             assertEquals("image/jpeg", response.headers().firstValue("Content-Type").orElseThrow());
             assertEquals(403, client.send(HttpRequest.newBuilder(URI.create(image)).build(),
                 HttpResponse.BodyHandlers.discarding()).statusCode());
+            String previewUrl = base.replace("/imports", "/tasks/preview");
+            var batch = """
+                {"items":[
+                  {"importItemId":"%s","quality":192,"startMs":0,"endMs":500,"metadata":{},"organizeByArtistAlbum":false},
+                  {"importItemId":"00000000-0000-0000-0000-000000000001","quality":128,"metadata":{},"organizeByArtistAlbum":false}
+                ]}
+                """.formatted(item);
+            var preview = post(client, previewUrl, renderer, batch);
+            assertEquals(200, preview.statusCode(), preview.body());
+            var results = json.readTree(preview.body()).path("items");
+            assertTrue(results.get(0).path("errors").isEmpty());
+            assertEquals("QUALITY_UNKNOWN", results.get(0).path("warnings").get(0).asString());
+            assertEquals("IMPORT_ITEM_UNAVAILABLE", results.get(1).path("errors").get(0).asString());
+            var invalid = post(client, previewUrl, renderer, batch.replace("500", "1500"));
+            assertEquals("INVALID_RANGE", json.readTree(invalid.body()).path("items").get(0).path("errors").get(0).asString());
+            assertEquals(400, post(client, base.replace("/imports", "/tasks"), renderer, "{}").statusCode(),
+                "Submission requires an idempotency key");
         }
     }
 

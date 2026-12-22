@@ -50,26 +50,26 @@ description: "Tarefas incrementais de implementação do YouFy"
 
 **Checkpoint e teste independente** — Com entradas de teste, gerar MP3 integral e recorte de 10–30 s, verificar o aviso e rejeitar intervalo inválido. O envio em lote é integrado em T032.
 
-- [ ] T020 [P] [US2] Escrever testes de contrato da prévia e submissão, cenários de seleção, recorte, avisos para taxas inferior, igual, superior e comparação indisponível e saída MP3 com mídia sintética em `backend/src/test/`. **Dependências** — T013.
-- [ ] T021 [P] [US2] Testar formulário de qualidade, intervalo, confirmação do aviso e envio em `frontend/src/app/conversion/`. **Dependências** — T013.
-- [ ] T022 [US2] Implementar configuração imutável, validação de recorte, qualidade e aviso comparativo em `backend/src/main/java/` no pacote conversion. Aplicar as definições de `Configuração de conversão.Qualidade de saída`, `Configuração de conversão.início`, `Configuração de conversão.fim` em [data-model.md](./data-model.md#entidades-e-relações). **Dependências** — T016, T020.
-- [ ] T023 [US2] Execução individual: extrair pelo adaptador, codificar com FFmpeg, conferir com ffprobe e retornar progresso e falhas em `backend/src/main/java/` no pacote conversion. **Dependências** — T011, T022.
-- [ ] T024 [US2] Implementar POST /tasks/preview com erros e avisos por item, e preparar o cliente de envio do lote em `backend/src/main/java/` no pacote conversion e `frontend/src/app/conversion/`. **Dependências** — T018, T020, T022.
-- [ ] T025 [US2] Integrar seleção e formulário à prévia em `frontend/src/app/conversion/`. **Dependências** — T019, T021, T024.
+- [X] T020 [P] [US2] Escrever testes de contrato da prévia e submissão, cenários de seleção, recorte, avisos para taxas inferior, igual, superior e comparação indisponível e saída MP3 com mídia sintética em `backend/src/test/`. **Dependências** — T013.
+- [X] T021 [P] [US2] Testar formulário de qualidade, intervalo, confirmação do aviso e envio em `frontend/src/app/conversion/`. **Dependências** — T013.
+- [X] T022 [US2] Implementar configuração imutável, validação de recorte, qualidade e aviso comparativo em `backend/src/main/java/` no pacote conversion. Aplicar as definições de `Configuração de conversão.Qualidade de saída`, `Configuração de conversão.início`, `Configuração de conversão.fim` em [data-model.md](./data-model.md#entidades-e-relações). **Dependências** — T016, T020.
+- [X] T023 [US2] Execução individual: extrair pelo adaptador, codificar com FFmpeg, conferir com ffprobe e retornar progresso e falhas em `backend/src/main/java/` no pacote conversion. **Dependências** — T011, T022.
+- [X] T024 [US2] Implementar POST /tasks/preview com erros e avisos por item, e preparar o cliente de envio do lote em `backend/src/main/java/` no pacote conversion e `frontend/src/app/conversion/`. **Dependências** — T018, T020, T022.
+- [X] T025 [US2] Integrar seleção e formulário à prévia em `frontend/src/app/conversion/`. **Dependências** — T019, T021, T024.
 
 ## Fase 5 — US3 · Fila assíncrona e SSE (P1)
 
 **Checkpoint e teste independente** — Com publicação substituída por fixture, comprovar limite, cancelamento, retry, falha isolada, reconexão e processamento durante a navegação.
 
-- [ ] T026 [P] [US3] Escrever testes de contrato REST da fila e SSE para lote parcial, idempotência, snapshot, geração, sequência e reconexão em `backend/src/test/`. **Dependências** — T013.
-- [ ] T027 [P] [US3] Testar executor, aquisição única, corrida de estados, cancelamento, retry, reinício e desligamento em `backend/src/test/` em arquivos separados dos testes de contrato. **Dependências** — T013.
-- [ ] T028 [P] [US3] Testar fila Angular com estado simulado, progresso e reconexão em `frontend/src/app/queue/`. **Dependências** — T013.
-- [ ] T029 [US3] Criar migration e repositório de tentativas com índices e transições condicionais em `backend/src/main/resources/db/migration/` e `backend/src/main/java/` no pacote queue. Aplicar as definições de `Tarefa de conversão.Identificador`, `Tarefa de conversão.retratos de origem e parâmetros`, `Tarefa de conversão.estado`, `Tarefa de conversão.progresso`, `Tarefa de conversão.versão monotônica`, `Tarefa de conversão.datas de criação/início/fim`, `Tarefa de conversão.erro público opcional`, `Tarefa de conversão.vínculo opcional à tentativa anterior e ao resultado` em [data-model.md](./data-model.md#entidades-e-relações). **Dependências** — T009, T022, T027.
-- [ ] T030 [US3] Implementar ExecutorService limitado, reivindicação, estados, cancelamento, nova tentativa, proteção contra execução duplicada e recuperação das pendências em `backend/src/main/java/` no pacote queue. **Dependências** — T023, T029.
-- [ ] T031 [US3] Expor snapshot, submissão individual ou parcial em lote, cancelamento e retry com idempotência conforme OpenAPI em `backend/src/main/java/` no pacote queue. **Dependências** — T026, T030.
-- [ ] T032 [US3] Integrar envio individual e em lote no Angular com feedback de aceites e rejeições em `frontend/src/app/conversion/` e `frontend/src/app/queue/`. **Dependências** — T025, T028, T031.
-- [ ] T033 [US3] Emitir SSE pós-commit, com cursor coerente, heartbeat, coalescência de progresso e descarte de assinante lento em `backend/src/main/java/` no pacote queue. **Dependências** — T026, T031.
-- [ ] T034 [US3] Ligar stream único à fila, preservar reatividade na navegação, reconciliar snapshot e mostrar estados, progresso e ações em `frontend/src/app/queue/`. **Dependências** — T028, T032, T033.
+- [X] T026 [P] [US3] Escrever testes de contrato REST da fila e SSE para lote parcial, idempotência, snapshot, geração, sequência e reconexão em `backend/src/test/`. **Dependências** — T013.
+- [X] T027 [P] [US3] Testar executor, aquisição única, corrida de estados, cancelamento, retry, reinício e desligamento em `backend/src/test/` em arquivos separados dos testes de contrato. **Dependências** — T013.
+- [X] T028 [P] [US3] Testar fila Angular com estado simulado, progresso e reconexão em `frontend/src/app/queue/`. **Dependências** — T013.
+- [X] T029 [US3] Criar migration e repositório de tentativas com índices e transições condicionais em `backend/src/main/resources/db/migration/` e `backend/src/main/java/` no pacote queue. Aplicar as definições de `Tarefa de conversão.Identificador`, `Tarefa de conversão.retratos de origem e parâmetros`, `Tarefa de conversão.estado`, `Tarefa de conversão.progresso`, `Tarefa de conversão.versão monotônica`, `Tarefa de conversão.datas de criação/início/fim`, `Tarefa de conversão.erro público opcional`, `Tarefa de conversão.vínculo opcional à tentativa anterior e ao resultado` em [data-model.md](./data-model.md#entidades-e-relações). **Dependências** — T009, T022, T027.
+- [X] T030 [US3] Implementar ExecutorService limitado, reivindicação, estados, cancelamento, nova tentativa, proteção contra execução duplicada e recuperação das pendências em `backend/src/main/java/` no pacote queue. **Dependências** — T023, T029.
+- [X] T031 [US3] Expor snapshot, submissão individual ou parcial em lote, cancelamento e retry com idempotência conforme OpenAPI em `backend/src/main/java/` no pacote queue. **Dependências** — T026, T030.
+- [X] T032 [US3] Integrar envio individual e em lote no Angular com feedback de aceites e rejeições em `frontend/src/app/conversion/` e `frontend/src/app/queue/`. **Dependências** — T025, T028, T031.
+- [X] T033 [US3] Emitir SSE pós-commit, com cursor coerente, heartbeat, coalescência de progresso e descarte de assinante lento em `backend/src/main/java/` no pacote queue. **Dependências** — T026, T031.
+- [X] T034 [US3] Ligar stream único à fila, preservar reatividade na navegação, reconciliar snapshot e mostrar estados, progresso e ações em `frontend/src/app/queue/`. **Dependências** — T028, T032, T033.
 
 ## Fase 6 — US4 · Salvar e exportar arquivos (P1 · MVP)
 

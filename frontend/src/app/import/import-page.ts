@@ -1,4 +1,5 @@
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { ConversionPreview } from '../conversion/conversion-preview';
 
 interface Item {
   id: string; url: string; videoId?: string; playlistId?: string; title?: string; channel?: string;
@@ -8,6 +9,7 @@ interface ImportResult { id: string; status: string; items: Item[]; }
 
 @Component({
   standalone: true,
+  imports: [ConversionPreview],
   templateUrl: './import-page.html',
 })
 export class ImportPage {
@@ -16,6 +18,7 @@ export class ImportPage {
   protected readonly items = signal<Item[]>([]);
   protected readonly images = signal<Record<string, string>>({});
   readonly selected = signal<ReadonlySet<string>>(new Set());
+  protected readonly conversionSelection = computed(() => this.items().filter(item => this.selected().has(item.id)));
   private readonly abort = new AbortController();
 
   constructor() {

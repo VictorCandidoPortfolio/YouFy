@@ -55,6 +55,13 @@ class ImportSessions implements AutoCloseable {
             .map(Item::thumbnail).orElse(null);
     }
 
+    synchronized Optional<AudioSource.Item> audioItem(UUID id) {
+        purge();
+        return jobs.values().stream().flatMap(job -> job.snapshot.items().stream())
+            .filter(item -> item.id().equals(id) && item.issue() == null)
+            .findFirst().map(item -> new AudioSource.Item(item.videoId(), item.durationMs(), item.audioBitrate(), item.title()));
+    }
+
     private void purge() {
         Instant cutoff = Instant.now().minus(Duration.ofMinutes(30));
         jobs.values().removeIf(job -> job.created.isBefore(cutoff));

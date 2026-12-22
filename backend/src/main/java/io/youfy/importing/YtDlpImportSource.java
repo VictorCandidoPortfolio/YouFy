@@ -9,6 +9,7 @@ import javax.imageio.ImageIO;
 import java.io.*;
 import java.net.*;
 import java.nio.file.Path;
+import java.nio.file.Files;
 import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.Semaphore;
@@ -52,6 +53,44 @@ class YtDlpImportSource implements ImportSource {
                 return new Batch(List.of(), false, false);
             }
             return new Batch(videos, link.playlist() && partial, videos.size() > 500 || result.truncated());
+        }
+    }
+
+    Path extractAudio(String id, Path workspace, java.util.function.BooleanSupplier cancelled) throws IOException, InterruptedException {
+        if (!YouTubeLink.videoId(id)) throw new IllegalArgumentException("INVALID_VIDEO_ID");
+        long limit = 1024L * 1024 * 1024;
+        Path output = workspace.resolve("source.media");
+        try (var proxy = new RestrictedProxy()) {
+            var runner = new ProcessRunner(Map.of("yt-dlp", media.resolve("yt-dlp.exe")), workspace);
+            var args = List.of("--ignore-config", "--no-plugin-dirs", "--no-cache-dir", "--no-remote-components",
+                "--no-js-runtimes", "--js-runtimes", "deno:" + media.resolve("deno/deno.exe"),
+                "--no-playlist", "--use-extractors", "youtube", "--no-progress", "--no-overwrites",
+                "--no-continue", "--fixup", "never", "--socket-timeout", "12", "--retries", "1",
+                "--proxy", "http://127.0.0.1:" + proxy.address().getPort(), "--max-filesize", "1G",
+                "-f", "bestaudio[protocol=https]/best[protocol=https]", "-o", output.getFileName().toString(),
+                "--", new YouTubeLink(id, false).url());
+            var result = runner.run("yt-dlp", args, Duration.ofMinutes(10), () -> cancelled.getAsBoolean() || oversized(workspace, limit));
+            if (result.outcome() != ProcessRunner.Outcome.EXITED || !Integer.valueOf(0).equals(result.exitCode())
+                || !Files.isRegularFile(output, java.nio.file.LinkOption.NOFOLLOW_LINKS)
+                || Files.size(output) == 0 || Files.size(output) > limit) {
+                throw new IOException(result.outcome() == ProcessRunner.Outcome.TIMED_OUT ? "SOURCE_TIMEOUT" : "SOURCE_EXTRACTION_FAILED");
+            }
+            return output;
+        }
+    }
+
+    private static boolean oversized(Path directory, long limit) {
+        try (var files = Files.list(directory)) {
+            long size = 0;
+            for (var file : files.toList()) {
+                if (Files.exists(file)) size += Files.size(file);
+                if (size > limit) return true;
+            }
+            return false;
+        } catch (java.nio.file.NoSuchFileException e) {
+            return false; // The extractor may rename its temporary file between enumeration and measurement.
+        } catch (IOException e) {
+            return true;
         }
     }
 

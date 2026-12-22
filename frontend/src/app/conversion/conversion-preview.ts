@@ -1,0 +1,126 @@
+import { Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
+import { confirmedBatch, conversionItem, previewBatch, submitBatch, rates, type ConversionItem, type Validation } from './conversion-form';
+
+interface Selection { id: string; title?: string; url: string; durationMs?: number; }
+interface Draft { quality: number; start: string; end: string; }
+const defaultDraft: Draft = { quality: 192, start: '', end: '' };
+
+@Component({
+  selector: 'youfy-conversion-preview',
+  standalone: true,
+  templateUrl: './conversion-preview.html',
+})
+export class ConversionPreview {
+  readonly selection = input.required<Selection[]>();
+  protected readonly rates = rates;
+  private readonly drafts = signal<Record<string, Draft>>({});
+  private readonly result = signal<{ signature: string; input: ConversionItem[]; items: Validation[] } | null>(null);
+  private readonly acknowledged = signal<ReadonlySet<string>>(new Set());
+  protected readonly busy = signal(false);
+  protected readonly error = signal('');
+  protected readonly confirmed = signal(false);
+  protected readonly sending = signal(false);
+  protected readonly submissionFeedback = signal('');
+  private submission?: { body: string; key: string };
+  private readonly abort = new AbortController();
+  private readonly signature = computed(() => JSON.stringify(this.selection().map(item => [item.id, this.draft(item.id)])));
+  protected readonly current = computed(() => {
+    const result = this.result();
+    return result?.signature === this.signature() ? result : null;
+  });
+
+  constructor() { inject(DestroyRef).onDestroy(() => this.abort.abort()); }
+
+  protected draft(id: string): Draft { return this.drafts()[id] ?? defaultDraft; }
+
+  protected update(id: string, patch: Partial<Draft>): void {
+    this.drafts.update(values => ({ ...values, [id]: { ...this.draft(id), ...patch } }));
+    this.result.set(null);
+    this.confirmed.set(false);
+    this.error.set('');
+    this.submissionFeedback.set('');
+  }
+
+  protected async preview(): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.error.set('');
+    this.result.set(null);
+    this.acknowledged.set(new Set());
+    this.confirmed.set(false);
+    try {
+      const signature = this.signature();
+      const input = this.selection().map(({id}) => {
+        const draft = this.draft(id);
+        return conversionItem(id, draft.quality, draft.start, draft.end);
+      });
+      const { items } = await previewBatch({ items: input }, this.abort.signal);
+      if (signature === this.signature()) this.result.set({ signature, input, items });
+    } catch (error) {
+      if (!this.abort.signal.aborted) this.error.set(error instanceof Error ? error.message : 'Falha na prévia.');
+    } finally { this.busy.set(false); }
+  }
+
+  protected acknowledge(id: string, checked: boolean): void {
+    this.confirmed.set(false);
+    this.acknowledged.update(current => {
+      const next = new Set(current);
+      if (checked) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }
+
+  protected confirm(): void {
+    const result = this.current();
+    if (!result) return;
+    this.confirmed.set(false);
+    this.error.set('');
+    try {
+      confirmedBatch(result.input, result.items, this.acknowledged());
+      this.confirmed.set(true);
+    } catch (error) {
+      this.error.set(error instanceof Error ? error.message : 'Falha na confirmação.');
+    }
+  }
+
+  protected async send(): Promise<void> {
+    const result = this.current();
+    if (!result || !this.confirmed() || this.sending()) return;
+    this.sending.set(true);
+    this.error.set('');
+    try {
+      const batch = confirmedBatch(result.input, result.items, this.acknowledged());
+      const body = JSON.stringify(batch);
+      if (this.submission?.body !== body) this.submission = { body, key: crypto.randomUUID() };
+      const response = await submitBatch(batch, this.submission.key, this.abort.signal);
+      this.submission = undefined;
+      this.confirmed.set(false);
+      this.submissionFeedback.set(response.accepted.length + ' aceita(s), ' + response.rejected.length + ' rejeitada(s).');
+      if (response.rejected.length) this.error.set(response.rejected.flatMap(item => item.errors.map(code =>
+        this.title(item.importItemId) + ': ' + this.label(code))).join(' '));
+    } catch {
+      if (!this.abort.signal.aborted) this.error.set('Não foi possível confirmar o envio. Tente novamente.');
+    } finally { this.sending.set(false); }
+  }
+
+  protected label(code: string): string {
+    return ({
+      QUALITY_LOSS: 'A taxa escolhida pode reduzir a qualidade do áudio.',
+      QUALITY_NO_GAIN: 'Uma taxa igual ou superior não recupera a qualidade da fonte.',
+      QUALITY_UNKNOWN: 'Comparação de qualidade indisponível para a fonte.',
+      INVALID_RANGE: 'O intervalo está fora da duração do vídeo ou a duração é desconhecida.',
+      INVALID_QUALITY: 'Taxa de bits inválida.',
+      IMPORT_ITEM_UNAVAILABLE: 'O item está indisponível. Importe novamente.',
+      DUPLICATE_ITEM: 'Item repetido no lote.',
+      INVALID_CONFIGURATION: 'Configuração inválida.',
+      QUALITY_CONFIRMATION_REQUIRED: 'Confirme o aviso de qualidade.',
+      QUEUE_LIMIT: 'Limite de tarefas pendentes atingido.',
+    } as Record<string, string>)[code] ?? code;
+  }
+
+  protected title(id: string): string {
+    const item = this.selection().find(entry => entry.id === id);
+    return item?.title || item?.url || '';
+  }
+}
