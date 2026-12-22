@@ -1,0 +1,13 @@
+<header>
+  <h1>YouFy</h1>
+  <p role="status">{{ diagnostic() ?? statusText[status()] }}</p>
+</header>
+@if (status() === 'ready') {
+  <nav aria-label="Áreas do YouFy">
+    <a routerLink="/importacao" routerLinkActive="active" ariaCurrentWhenActive="page">Importação</a>
+    <a routerLink="/fila" routerLinkActive="active" ariaCurrentWhenActive="page">Fila</a>
+    <a routerLink="/historico" routerLinkActive="active" ariaCurrentWhenActive="page">Histórico</a>
+    <a routerLink="/configuracoes" routerLinkActive="active" ariaCurrentWhenActive="page">Configurações</a>
+  </nav>
+  <main><router-outlet /></main>
+}

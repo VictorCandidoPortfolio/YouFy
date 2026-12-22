@@ -1,19 +1,19 @@
 package io.youfy;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.SpringApplication;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.WebApplicationType;
-
+import org.springframework.boot.builder.SpringApplicationBuilder;
+import java.nio.file.Path;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class YouFyApplicationTest {
+    @TempDir Path folder;
 
     @Test
     void startsApplicationContext() {
-        var application = new SpringApplication(YouFyApplication.class);
-        application.setWebApplicationType(WebApplicationType.NONE);
-
-        try (var context = application.run()) {
+        try (var context = new SpringApplicationBuilder(YouFyApplication.class)
+            .web(WebApplicationType.NONE).run("--youfy.data-dir=" + folder)) {
             assertTrue(context.isActive());
         }
     }

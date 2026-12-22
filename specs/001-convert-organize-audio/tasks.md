@@ -26,14 +26,14 @@ description: "Tarefas incrementais de implementação do YouFy"
 
 **Checkpoint e teste independente** — Electron abre o Angular após a prontidão autenticada; fechar encerra o backend e a árvore de processos de teste.
 
-- [ ] T006 [P] Criar testes de migrations limpas e upgrade, SQLite temporário, dialeto, WAL corrigido, FKs e contenção em `backend/src/test/`. **Dependências** — T005.
-- [ ] T007 [P] Validar estruturalmente o contrato de `specs/001-convert-organize-audio/contracts/openapi.yaml`, incluindo referências e esquema OpenAPI, antes das histórias. Criar testes de API local, bootstrap, autenticação da instância, IPC e ciclo de vida em `backend/src/test/` e `electron/tests/`. **Dependências** — T005.
-- [ ] T008 [P] Criar fixtures e testes de subprocessos para saída estruturada, timeout e encerramento de descendentes em `backend/src/test/`. **Dependências** — T005.
-- [ ] T009 Configurar Flyway, JPA, SQLite JDBC, WAL/FULL, timeout, pool, serialização de escrita, restrições por conexão e lock da área de dados em `backend/src/main/resources/` e `backend/src/main/java/`. **Dependências** — T006.
-- [ ] T010 Implementar servidor de loopback com porta dinâmica, readiness, Origin/Host e credenciais separadas, erros Problem, Swagger local e logs redigidos com rotação em `backend/src/main/java/`. **Dependências** — T007, T009.
-- [ ] T011 Implementar ProcessBuilder com argumentos fixados e validados, ambiente restrito, drenagem de streams limitada, códigos de saída, timeout e cancelamento em `backend/src/main/java/`. **Dependências** — T008, T009.
-- [ ] T012 Implementar instância única, bootstrap privado, protocolo app://youfy, CSP, IPC restrito e contenção da árvore por Job Object qualificado em `electron/main/` e `electron/preload/`. **Dependências** — T007, T010, T011.
-- [ ] T013 Criar shell Angular com rotas de importação, fila, histórico e configurações, feedback de bootstrap e execução integrada em `frontend/src/app/` e `scripts/`. **Dependências** — T002, T010, T012.
+- [X] T006 [P] Criar testes de migrations limpas e upgrade, SQLite temporário, dialeto, WAL corrigido, FKs e contenção em `backend/src/test/`. **Dependências** — T005.
+- [X] T007 [P] Validar estruturalmente o contrato de `specs/001-convert-organize-audio/contracts/openapi.yaml`, incluindo referências e esquema OpenAPI, antes das histórias. Criar testes de API local, bootstrap, autenticação da instância, IPC e ciclo de vida em `backend/src/test/` e `electron/tests/`. **Dependências** — T005.
+- [X] T008 [P] Criar fixtures e testes de subprocessos para saída estruturada, timeout e encerramento de descendentes em `backend/src/test/`. **Dependências** — T005.
+- [X] T009 Configurar Flyway, JPA, SQLite JDBC, WAL/FULL, timeout, pool, serialização de escrita, restrições por conexão e lock da área de dados em `backend/src/main/resources/` e `backend/src/main/java/`. **Dependências** — T006.
+- [X] T010 Implementar servidor de loopback com porta dinâmica, readiness, Origin/Host e credenciais separadas, erros Problem, Swagger local e logs redigidos com rotação em `backend/src/main/java/`. **Dependências** — T007, T009.
+- [X] T011 Implementar ProcessBuilder com argumentos fixados e validados, ambiente restrito, drenagem de streams limitada, códigos de saída, timeout e cancelamento em `backend/src/main/java/`. **Dependências** — T008, T009.
+- [X] T012 Implementar instância única, bootstrap privado, protocolo app://youfy, CSP, IPC restrito e contenção da árvore por Job Object qualificado em `electron/main/` e `electron/preload/`. **Dependências** — T007, T010, T011.
+- [X] T013 Criar shell Angular com rotas de importação, fila, histórico e configurações, feedback de bootstrap e execução integrada em `frontend/src/app/` e `scripts/`. **Dependências** — T002, T010, T012.
 
 ## Fase 3 — US1 · Importar e revisar vídeos (P1)
 

@@ -12,6 +12,7 @@
             "browser": "src/main.ts",
             "index": "src/index.html",
             "tsConfig": "tsconfig.app.json",
+            "optimization": { "styles": { "inlineCritical": false } },
             "styles": [
               "src/styles.scss"
             ],
@@ -38,5 +39,8 @@
         }
       }
     }
+  },
+  "cli": {
+    "analytics": "1be3a0af-1cd6-489a-82a8-b0e29e3af2ce"
   }
 }

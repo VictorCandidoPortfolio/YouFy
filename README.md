@@ -30,13 +30,32 @@ artefatos existentes, execute `verify-setup.ps1` sem essa opção.
 | `npm.cmd run test:frontend` | Teste de renderização do componente inicial. |
 | `npm.cmd run build:electron` | Compilação do Main e do preload em `electron/dist/`. |
 
-Para inspecionar o frontend, execute `npm.cmd run start --workspace @youfy/frontend`
-e abra o endereço local exibido. Para testar o processo Electron após a
-compilação, execute `npm.cmd exec --offline -- electron electron`. Na primeira
-execução, o pacote pode baixar o runtime Electron. O processo inicializa e
-encerra com código 0.
+## Inicialização integrada
 
-Esta fase entrega os três componentes isolados. A abertura da janela desktop,
-o servidor HTTP, a comunicação entre processos e a conversão entram nas fases
-seguintes. Veja o [plano](specs/001-convert-organize-audio/plan.md) e o
+Com o ambiente verificado, execute `npm.cmd run dev` na raiz. A rotina compila
+o backend e a interface, inicia o desktop e recompila a interface durante o
+desenvolvimento. Na primeira execução, o pacote pode baixar o runtime Electron.
+O Electron confirma a prontidão autenticada do backend antes de abrir a janela.
+Confira a mensagem “Backend local conectado” e navegue pelas quatro áreas. Ao
+fechar a janela, o backend encerra e libera a porta e o lock da área de dados.
+
+O ambiente de desenvolvimento usa `.local/dev-desktop/` para o banco,
+configurações, logs, temporários e capas. O log do backend fica em
+`.local/dev-desktop/logs/backend.log`. Os testes usam bancos temporários separados,
+mesmo quando `YOUFY_DATA_DIR` aponta para a pasta de desenvolvimento.
+Se um banco antigo contém a migração de teste `V2__upgrade_fixture.sql`,
+preserve a pasta antiga e defina `$env:YOUFY_DATA_DIR = Join-Path (Get-Location) '.local/dev-desktop-clean'`
+antes de executar `npm.cmd run dev` para criar um banco de desenvolvimento limpo.
+As páginas da Fase 2 contêm a estrutura de
+navegação. Os fluxos de importação e conversão entram nas fases seguintes.
+
+Para validar separadamente o contrato, a prontidão e a persistência, rode
+`.\mvnw.cmd verify` em `backend/`. Na raiz, compile com
+`npm.cmd run build:electron` e rode `npm.cmd run test:electron` para verificar
+seleção do emissor IPC e validação do anúncio de prontidão. Com os três builds
+prontos e Java 21 configurado, execute
+`npm.cmd exec --offline -- electron electron/tests/desktop-smoke.cjs` para
+verificar a janela, a navegação e o encerramento com a API real.
+
+Veja o [plano](specs/001-convert-organize-audio/plan.md) e o
 [guia de validação](specs/001-convert-organize-audio/quickstart.md).

@@ -1,3 +1,145 @@
-import { app } from 'electron';
+import { app, BrowserWindow, ipcMain, protocol, session } from 'electron';
+import { watchFile, unwatchFile } from 'node:fs';
+import { readFile, realpath } from 'node:fs/promises';
+import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { BackendProcess, validSender } from './bootstrap';
 
-void app.whenReady().then(() => app.quit());
+const url = 'app://youfy';
+const routes = new Set(['/', '/importacao', '/fila', '/historico', '/configuracoes']);
+const contentTypes: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+};
+let window: BrowserWindow | null = null;
+let stopping = false;
+let stopped = false;
+const backend = new BackendProcess((status) => {
+  const connection = backend.getConnection();
+  if (window && !window.isDestroyed()) {
+    window.webContents.send('youfy:backend-status', {
+      status, message: connection.status === 'unavailable' ? connection.message : undefined,
+    });
+  }
+});
+
+protocol.registerSchemesAsPrivileged([{
+  scheme: 'app',
+  privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true },
+}]);
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => window?.focus());
+  app.on('window-all-closed', () => app.quit());
+  app.on('before-quit', (event) => {
+    if (stopped) return;
+    event.preventDefault();
+    if (stopping) return;
+    stopping = true;
+    void backend.stop().finally(() => {
+      stopped = true;
+      app.quit();
+    });
+  });
+  void app.whenReady().then(start).catch(() => app.quit());
+}
+
+async function start(): Promise<void> {
+  const project = resolve(__dirname, '..', '..', '..');
+  const development = !app.isPackaged && process.env['YOUFY_DEVELOPMENT'] === '1';
+  const rendererRoot = await realpath(app.isPackaged
+    ? join(app.getAppPath(), 'renderer')
+    : join(project, 'frontend', 'dist', 'youfy', 'browser'));
+  const java = app.isPackaged ? join(process.resourcesPath, 'java', 'bin', 'java.exe')
+    : process.env['YOUFY_JAVA'] ?? join(process.env['JAVA_HOME'] ?? '', 'bin', 'java.exe');
+  const jar = app.isPackaged ? join(process.resourcesPath, 'backend', 'youfy-backend.jar')
+    : join(project, 'backend', 'target', 'youfy-backend-0.1.0-SNAPSHOT.jar');
+  if (development) {
+    app.setName('YouFy Development');
+  }
+  const data = !app.isPackaged && process.env['YOUFY_DATA_DIR']
+    ? resolve(process.env['YOUFY_DATA_DIR']) : app.getPath('userData');
+  try {
+    await backend.start(java, jar, data, development);
+  } catch (error) {
+    backend.unavailable(error);
+    const connection = backend.getConnection();
+    if (connection.status === 'unavailable') {
+      console.error('[YouFy] %s Log do backend: %s', connection.message, join(data, 'logs', 'backend.log'));
+    }
+  }
+  if (stopping) {
+    await backend.stop();
+    return;
+  }
+
+  session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
+  session.defaultSession.setPermissionCheckHandler(() => false);
+  protocol.handle('app', async (request) => {
+    const requestUrl = new URL(request.url);
+    if (request.method !== 'GET' || requestUrl.host !== 'youfy' || requestUrl.username || requestUrl.password) {
+      return new Response(null, { status: 403 });
+    }
+    let pathname: string;
+    try {
+      pathname = decodeURIComponent(requestUrl.pathname);
+    } catch {
+      return new Response(null, { status: 404 });
+    }
+    if (!/^\/[\w./-]*$/.test(pathname) || pathname.split('/').includes('..')) {
+      return new Response(null, { status: 404 });
+    }
+    const name = routes.has(pathname) ? 'index.html' : pathname.slice(1);
+    const type = contentTypes[extname(name)];
+    if (!type) return new Response(null, { status: 404 });
+    try {
+      const path = await realpath(join(rendererRoot, name));
+      const fromRoot = relative(rendererRoot, path);
+      if (!fromRoot || isAbsolute(fromRoot) || fromRoot === '..' || fromRoot.startsWith('..' + sep)) {
+        return new Response(null, { status: 404 });
+      }
+      const connection = backend.getConnection();
+      const target = connection.status === 'ready' ? new URL(connection.baseUrl).origin : "'none'";
+      const policy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; "
+        + "font-src 'self'; base-uri 'self'; frame-ancestors 'none'; connect-src " + target;
+      const headers = { 'Content-Type': type, 'Content-Security-Policy': policy, 'X-Content-Type-Options': 'nosniff' };
+      return new Response(new Uint8Array(await readFile(path)), { headers });
+    } catch {
+      return new Response(null, { status: 404 });
+    }
+  });
+
+  ipcMain.handle('youfy:connection', (event, ...args: unknown[]) => {
+    if (args.length || !validSender(window, event)) throw new Error('IPC negado.');
+    return backend.getConnection();
+  });
+  const mainWindow = new BrowserWindow({
+    show: false,
+    width: 1024,
+    height: 720,
+    webPreferences: {
+      preload: join(__dirname, '..', 'preload', 'index.js'),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+    },
+  });
+  window = mainWindow;
+  mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  mainWindow.webContents.on('will-navigate', (event) => event.preventDefault());
+  mainWindow.webContents.on('will-attach-webview', (event) => event.preventDefault());
+  mainWindow.once('ready-to-show', () => mainWindow.show());
+  mainWindow.once('closed', () => { window = null; });
+  if (development) {
+    const index = join(rendererRoot, 'index.html');
+    const reload = () => { if (!mainWindow.isDestroyed()) mainWindow.webContents.reload(); };
+    watchFile(index, { interval: 700, persistent: false }, reload);
+    mainWindow.once('closed', () => unwatchFile(index, reload));
+  }
+  await mainWindow.loadURL(url + '/');
+}

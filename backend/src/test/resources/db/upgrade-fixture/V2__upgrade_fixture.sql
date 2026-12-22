@@ -1,0 +1,1 @@
+CREATE TABLE upgrade_fixture (id INTEGER PRIMARY KEY);
