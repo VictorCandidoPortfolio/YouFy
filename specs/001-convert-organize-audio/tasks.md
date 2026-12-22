@@ -16,11 +16,11 @@ description: "Tarefas incrementais de implementação do YouFy"
 
 **Checkpoint e teste independente** — Três projetos compilam e os lockfiles resolvem a stack pesquisada.
 
-- [ ] T001 [P] Inicializar Spring Boot no Java 21, Maven Wrapper e BOMs com JUnit 5 e Mockito em `backend/`. **Dependências** — nenhuma.
-- [ ] T002 [P] Inicializar workspace npm, Angular standalone e Electron em `package.json`, `frontend/` e `electron/`. **Dependências** — nenhuma.
-- [ ] T003 [P] Excluir bancos, logs, arquivos pessoais, builds e dependências do Git em `.gitignore`. **Dependências** — nenhuma.
-- [ ] T004 Verificar árvore Maven, lockfile e procedência e capacidades de Java, FFmpeg/ffprobe, yt-dlp/EJS e Deno em `scripts/`. **Dependências** — T001, T002.
-- [ ] T005 Documentar o bootstrap e confirmar builds isolados em `README.md` e `scripts/`. **Dependências** — T001, T002, T003, T004.
+- [X] T001 [P] Inicializar Spring Boot no Java 21, Maven Wrapper e BOMs com JUnit 5 e Mockito em `backend/`. **Dependências** — nenhuma.
+- [X] T002 [P] Inicializar workspace npm, Angular standalone e Electron em `package.json`, `frontend/` e `electron/`. **Dependências** — nenhuma.
+- [X] T003 [P] Excluir bancos, logs, arquivos pessoais, builds e dependências do Git em `.gitignore`. **Dependências** — nenhuma.
+- [X] T004 Verificar árvore Maven, lockfile e procedência e capacidades de Java, FFmpeg/ffprobe, yt-dlp/EJS e Deno em `scripts/`. **Dependências** — T001, T002.
+- [X] T005 Documentar o bootstrap e confirmar builds isolados em `README.md` e `scripts/`. **Dependências** — T001, T002, T003, T004.
 
 ## Fase 2 — Fundação e inicialização integrada
 

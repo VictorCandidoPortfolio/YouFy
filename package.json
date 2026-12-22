@@ -1,0 +1,19 @@
+{
+  "name": "youfy",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "frontend",
+    "electron"
+  ],
+  "engines": {
+    "node": ">=24 <25",
+    "npm": ">=11 <12"
+  },
+  "packageManager": "npm@11.16.0",
+  "scripts": {
+    "build:frontend": "npm run build --workspace @youfy/frontend",
+    "build:electron": "npm run build --workspace @youfy/electron",
+    "test:frontend": "npm run test --workspace @youfy/frontend"
+  }
+}
