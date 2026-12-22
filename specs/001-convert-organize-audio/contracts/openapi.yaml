@@ -83,7 +83,7 @@ paths:
   /tasks/preview:
     post:
       operationId: previewTasks
-      description: Valida intervalos, arquivos, destinos, limites e qualidade por item, incluindo comparação desconhecida.
+      description: Valida intervalos, arquivos, destinos, limites e qualidade por item, com avisos distintos para taxa inferior, taxa igual ou superior e comparação indisponível. Confirmar a escolha permite prosseguir quando não houver erro.
       requestBody:
         required: true
         content:
@@ -283,6 +283,10 @@ components:
         videoId: { type: string }
         playlistId: { type: string }
         title: { type: string }
+        suggestedMetadata:
+          description: Sugestões a partir dos campos disponíveis na origem, omitidas quando não houver dados.
+          allOf:
+            - $ref: '#/components/schemas/Metadata'
         thumbnailAvailable: { type: boolean }
         durationMs: { type: integer }
         channel: { type: string }
@@ -295,7 +299,6 @@ components:
         id: { type: string, format: uuid }
     Metadata:
       type: object
-      required: []
       properties:
         title: { type: string }
         artist: { type: string }

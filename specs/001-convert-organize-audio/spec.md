@@ -40,7 +40,9 @@ Como usuário, quero converter um ou mais vídeos autorizados e escolher a quali
 1. **Given** um vídeo selecionado cujo download é autorizado, **When** escolho a qualidade e converto, **Then** obtenho um MP3 reproduzível com o áudio integral.
 2. **Given** dois vídeos selecionados, **When** envio ambos em uma operação e defino um intervalo válido para um deles, **Then** cada vídeo gera seu próprio MP3 e o recorte contém o trecho solicitado.
 3. **Given** um intervalo fora da duração do vídeo ou com fim igual ou anterior ao início, **When** tento converter, **Then** vejo o motivo e o item inválido fica fora da fila até a correção.
-4. **Given** a qualidade original conhecida e uma opção de saída sem ganho sobre a fonte, **When** seleciono essa opção, **Then** vejo o aviso antes de iniciar e posso rever ou manter a escolha.
+4. **Given** a taxa de bits de origem conhecida e comparável, **When** seleciono uma saída com taxa inferior, **Then** vejo, antes de converter, um aviso de possível perda de qualidade e posso rever ou manter a escolha.
+5. **Given** a taxa de origem conhecida e comparável, **When** escolho uma taxa igual ou superior, **Then** vejo, antes de converter, que igualar ou aumentar a taxa não recupera a qualidade da fonte e posso rever ou manter a escolha.
+6. **Given** uma taxa de origem desconhecida ou não comparável, **When** escolho a qualidade, **Then** a aplicação informa que a comparação está indisponível e posso rever ou manter a escolha.
 
 ### HU-03 — Acompanhar e controlar a fila (P1)
 
@@ -63,11 +65,14 @@ Como usuário, quero controlar onde os arquivos são guardados e baixá-los para
 
 **Teste independente** — Usar saídas de teste, uma pasta com arquivo preexistente e tarefas em cada estado terminal.
 
-1. **Given** uma pasta de destino acessível, um nome personalizado e artista e álbum preenchidos, **When** ativo a organização por artista e álbum e concluo a conversão, **Then** encontro o MP3 com o nome escolhido na pasta correspondente.
+1. **Given** uma pasta de destino gravável e compatível com a publicação segura, um nome personalizado e artista e álbum preenchidos, **When** ativo a organização por artista e álbum e concluo a conversão, **Then** encontro o MP3 com o nome escolhido na pasta correspondente.
 2. **Given** arquivos concluídos, **When** solicito um download individual ou seleciono vários para exportação, **Then** recebo o MP3 individual ou um ZIP com os arquivos selecionados.
 3. **Given** um arquivo já existente com o mesmo nome no destino, **When** tento salvar uma nova saída, **Then** o arquivo anterior é preservado e a aplicação informa a colisão para que eu escolha outro nome ou destino.
 4. **Given** tarefas concluídas, falhas ou canceladas, **When** cada tarefa encerra, **Then** seus temporários são removidos e apenas os resultados concluídos ficam disponíveis como saídas.
-5. **Given** um destino sem acesso de gravação ou um nome inválido, **When** a aplicação valida a gravação solicitada, **Then** informa o problema e preserva os arquivos existentes.
+5. **Given** um destino gravável, mas incompatível com a publicação segura, **When** tento usá-lo, **Then** vejo o motivo da incompatibilidade e posso escolher outro destino.
+6. **Given** um destino sem permissão de escrita, **When** tento usá-lo, **Then** a aplicação impede a operação, apresenta um erro de permissão e preserva os arquivos existentes.
+7. **Given** um nome de arquivo inválido, **When** confirmo o nome, **Then** a aplicação informa o problema e permite corrigi-lo sem alterar arquivos existentes.
+8. **Given** uma operação que exige arquivos temporários ou intermediários, **When** a aplicação não consegue criá-los com a proteção necessária, **Then** encerra a operação de forma controlada, informa o problema e preserva os arquivos existentes.
 
 ### HU-05 — Configurar metadados e capa (P2)
 
@@ -77,7 +82,7 @@ Como usuário, quero preparar os metadados e a capa antes da conversão para que
 
 **Teste independente** — Usar um vídeo de teste com informações conhecidas, outro com informações parciais e imagens de capa válidas e inválidas.
 
-1. **Given** um vídeo com informações disponíveis, **When** abro a configuração, **Then** os campos correspondentes são preenchidos e os demais ficam disponíveis para edição.
+1. **Given** um vídeo com informações disponíveis, **When** abro a configuração, **Then** os campos correspondentes são preenchidos e os demais ficam disponíveis para edição. Se a prévia for atualizada depois que eu editar um campo, minha edição é preservada.
 2. **Given** um vídeo selecionado, **When** edito título, artista, álbum, gênero, ano e número da faixa antes da conversão, **Then** o MP3 final contém os valores que escolhi.
 3. **Given** uma imagem original disponível e uma imagem local válida, **When** converto usando cada opção de capa, **Then** cada MP3 contém a imagem escolhida.
 4. **Given** uma capa inválida ou um campo preenchido com valor inválido, **When** confirmo a configuração, **Then** vejo qual entrada devo corrigir e posso revisar a seleção antes de converter.
@@ -132,12 +137,12 @@ Como usuário, quero ajustar meus padrões e acessar as áreas do YouFy com rapi
 | RF-003 | Identificar URLs inválidas, conteúdos indisponíveis, origens incompatíveis e itens duplicados na importação, preservando a seleção dos itens válidos. | HU-01 |
 | RF-004 | Converter um ou vários vídeos selecionados em uma operação, gerando um MP3 por vídeo convertido com sucesso e usando a qualidade selecionada. | HU-02 |
 | RF-005 | Permitir definir início e fim por vídeo e validar que início e fim estejam dentro da duração, com início anterior ao fim. Sem recorte, converter o áudio integral. | HU-02 |
-| RF-006 | Avisar antes da conversão quando a qualidade escolhida não representar ganho em relação à fonte. Indicar quando faltam dados para comparar. | HU-02 |
+| RF-006 | Informar antes da conversão que uma taxa de saída inferior pode reduzir a qualidade ou que uma taxa igual ou superior não recupera a qualidade da fonte. Indicar quando a comparação é indisponível. Permitir rever ou manter a escolha em todos os casos. | HU-02 |
 | RF-007 | Preencher automaticamente os metadados disponíveis e permitir editar título, artista, álbum, gênero, ano e número da faixa antes da conversão. | HU-05 |
 | RF-008 | Permitir escolher a imagem original disponível ou importar uma imagem local como capa, e incorporar a capa escolhida e os metadados finais ao MP3. | HU-05 |
 | RF-009 | Gerenciar cada vídeo selecionado como tarefa de fila com estado e progresso individuais. Exibir os estados pendente, em processamento, concluída, falha e cancelada. | HU-03 |
 | RF-010 | Permitir cancelar tarefas pendentes ou em processamento e reenviar tarefas com falha com a configuração anterior. Comunicar erros com texto compreensível e isolar falhas individuais. | HU-03 |
-| RF-011 | Permitir configurar a pasta de destino, personalizar o nome de cada arquivo e ativar a organização por artista e álbum. | HU-04 |
+| RF-011 | Permitir configurar uma pasta gravável e compatível com publicação segura, personalizar o nome de cada arquivo e ativar a organização por artista e álbum. Informar o motivo da rejeição de um destino incompatível ou sem permissão de escrita. | HU-04 |
 | RF-012 | Permitir baixar um MP3 concluído individualmente e exportar em ZIP múltiplos resultados selecionados. | HU-04 |
 | RF-013 | Detectar colisões de nome e preservar arquivos existentes diante de colisão, falha, cancelamento, exportação ou exclusão de registro. Qualquer sobrescrita ou exclusão de arquivo existente exige autorização explícita. | HU-04, HU-06 |
 | RF-014 | Remover os arquivos temporários das conversões após sucesso, falha ou cancelamento, sem apresentar saídas parciais. | HU-03, HU-04 |
@@ -153,7 +158,7 @@ Como usuário, quero ajustar meus padrões e acessar as áreas do YouFy com rapi
 | RNF-001 | Executar localmente como aplicação web de uso pessoal, com um usuário por instalação, sem autenticação nem gerenciamento de contas. Manter histórico e preferências localmente. | HU-06, HU-07 |
 | RNF-002 | Validar entradas externas antes do uso, incluindo URLs, dados obtidos da origem, valores dos formulários, imagens e destinos. Indicar entradas inválidas sem impedir o uso das demais. | HU-01, HU-02, HU-04, HU-05, HU-07 |
 | RNF-003 | Controlar o consumo de recursos durante o processamento simultâneo, aplicar o máximo configurado dentro dos limites aceitos e preservar a navegação e o acompanhamento da fila durante processamento e falhas. | HU-03, HU-07 |
-| RNF-004 | Restringir o acesso aos temporários ao necessário para a operação e preservar arquivos existentes sem autorização explícita. | HU-04, HU-06 |
+| RNF-004 | Criar diretórios temporários e arquivos intermediários com acesso limitado aos usuários e processos autorizados, conforme as permissões disponíveis no sistema operacional. Se a proteção necessária não puder ser estabelecida, encerrar a operação de forma controlada. Preservar arquivos existentes sem autorização explícita. | HU-04, HU-06 |
 
 ### Entidades principais
 
@@ -184,4 +189,4 @@ Como usuário, quero ajustar meus padrões e acessar as áreas do YouFy com rapi
 - A primeira versão resolve colisão pela escolha de um novo nome ou destino. A exclusão pelo histórico remove somente o registro. A exportação exige que todos os arquivos selecionados estejam disponíveis.
 - A conversão em segundo plano se refere à navegação durante a execução da aplicação. Retomar automaticamente uma tarefa interrompida ao encerrar a aplicação fica fora do escopo desta especificação.
 - Os valores iniciais de qualidade, pasta e simultaneidade e os limites operacionais do ambiente são parâmetros a validar no planejamento. Os valores numéricos dos critérios de sucesso são metas propostas de aceite, sujeitos à aprovação antes da implementação.
-- A gravação exige espaço disponível e acesso à pasta escolhida. O YouFy mantém histórico e preferências localmente e usa as origens externas para obter o conteúdo solicitado.
+- A gravação exige espaço disponível, permissão de escrita e um volume compatível com publicação segura. NTFS é o sistema de arquivos inicialmente qualificado. Outros sistemas de arquivos podem ser aceitos após validação equivalente. O YouFy mantém histórico e preferências localmente e usa as origens externas para obter o conteúdo solicitado.
