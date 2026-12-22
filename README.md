@@ -46,8 +46,14 @@ mesmo quando `YOUFY_DATA_DIR` aponta para a pasta de desenvolvimento.
 Se um banco antigo contém a migração de teste `V2__upgrade_fixture.sql`,
 preserve a pasta antiga e defina `$env:YOUFY_DATA_DIR = Join-Path (Get-Location) '.local/dev-desktop-clean'`
 antes de executar `npm.cmd run dev` para criar um banco de desenvolvimento limpo.
-As páginas da Fase 2 contêm a estrutura de
-navegação. Os fluxos de importação e conversão entram nas fases seguintes.
+Na área **Importação**, cole uma URL por linha e clique em **Importar**. Use
+um vídeo e uma playlist do YouTube cujo download você tenha autorização para
+realizar. Inclua a URL de um vídeo já presente no lote e uma URL de outra
+origem para verificar os diagnósticos. Confira os metadados disponíveis e
+marque ou desmarque os vídeos válidos. A lista mantém a ordem de entrada e
+indica duplicatas, itens indisponíveis e playlists parciais ou vazias.
+O yt-dlp consulta somente metadados nessa etapa. A seleção fica na tela
+durante a revisão.
 
 Para validar separadamente o contrato, a prontidão e a persistência, rode
 `.\mvnw.cmd verify` em `backend/`. Na raiz, compile com

@@ -26,6 +26,7 @@ public final class ProcessRunner {
     private static final int OUTPUT_LIMIT = 128 * 1024;
     private final Map<String, Path> executables;
     private final Path directory;
+    private final int outputLimit;
 
     public enum Outcome { EXITED, TIMED_OUT, CANCELLED }
     public record Result(Outcome outcome, Integer exitCode, String stdout, String stderr, boolean truncated) {
@@ -36,6 +37,12 @@ public final class ProcessRunner {
     }
 
     public ProcessRunner(Map<String, Path> executables, Path directory) {
+        this(executables, directory, OUTPUT_LIMIT);
+    }
+
+    public ProcessRunner(Map<String, Path> executables, Path directory, int outputLimit) {
+        if (outputLimit < 1 || outputLimit > 2 * 1024 * 1024) throw new IllegalArgumentException("Limite de saída inválido.");
+        this.outputLimit = outputLimit;
         this.executables = Map.copyOf(executables);
         this.directory = directory.toAbsolutePath().normalize();
         for (Path executable : this.executables.values()) {
@@ -124,12 +131,12 @@ public final class ProcessRunner {
 
     private record Captured(String text, boolean truncated) {}
 
-    private static Captured capture(InputStream stream) throws IOException {
+    private Captured capture(InputStream stream) throws IOException {
         try (stream; var bytes = new ByteArrayOutputStream()) {
             boolean truncated = false;
             byte[] buffer = new byte[4096];
             for (int count; (count = stream.read(buffer)) != -1;) {
-                int accepted = Math.min(count, OUTPUT_LIMIT - bytes.size());
+                int accepted = Math.min(count, outputLimit - bytes.size());
                 bytes.write(buffer, 0, accepted);
                 truncated |= accepted < count;
             }

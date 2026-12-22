@@ -58,7 +58,7 @@ export class BackendProcess {
     return this.connection;
   }
 
-  async start(java: string, jar: string, dataDirectory: string, development: boolean): Promise<void> {
+  async start(java: string, jar: string, dataDirectory: string, development: boolean, media: string): Promise<void> {
     const temporary = join(dataDirectory, 'tmp');
     await mkdir(temporary, { recursive: true });
     const executable = resolve(java);
@@ -74,7 +74,7 @@ export class BackendProcess {
     const sessionToken = randomBytes(32).toString('hex');
     const child = spawn(executable, ['-Dfile.encoding=UTF-8', '-jar', archive], {
       cwd: dataDirectory,
-      env: { SystemRoot: process.env['SystemRoot'], TEMP: temporary, TMP: temporary },
+      env: { SystemRoot: process.env['SystemRoot'], TEMP: temporary, TMP: temporary, YOUFY_MEDIA_DIR: media },
       windowsHide: true,
       stdio: ['pipe', 'pipe', 'pipe'],
     });

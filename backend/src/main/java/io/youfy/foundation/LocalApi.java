@@ -84,8 +84,8 @@ class LoopbackFilter extends OncePerRequestFilter {
             reject(response, 403, "ACCESS_DENIED", "Acesso local negado.");
             return;
         }
-        // The foundation exposes only bodyless reads; later routes must add their own body limits.
-        if (request.getContentLengthLong() > 0 || request.getHeader("Transfer-Encoding") != null) {
+        boolean importUpload = "POST".equals(request.getMethod()) && "/api/v1/imports".equals(request.getRequestURI());
+        if (!importUpload && (request.getContentLengthLong() > 0 || request.getHeader("Transfer-Encoding") != null)) {
             reject(response, 413, "REQUEST_TOO_LARGE", "A requisição não aceita conteúdo.");
             return;
         }
@@ -93,13 +93,21 @@ class LoopbackFilter extends OncePerRequestFilter {
     }
 
     private void preflight(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        if (!headers(request, "Access-Control-Request-Method").equals(List.of("GET")) ||
-            !SESSION_HEADER.equalsIgnoreCase(request.getHeader("Access-Control-Request-Headers"))) {
+        boolean importing = "/api/v1/imports".equals(request.getRequestURI());
+        boolean post = importing && headers(request, "Access-Control-Request-Method").equals(List.of("POST"));
+        var permittedHeaders = post ? java.util.Set.of("x-youfy-session", "content-type")
+            : java.util.Set.of("x-youfy-session");
+        var requestedHeaders = headers(request, "Access-Control-Request-Headers").stream()
+            .flatMap(header -> java.util.Arrays.stream(header.split(",")))
+            .map(header -> header.strip().toLowerCase(java.util.Locale.ROOT))
+            .collect(java.util.stream.Collectors.toSet());
+        if ((!post && !headers(request, "Access-Control-Request-Method").equals(List.of("GET"))) ||
+            !requestedHeaders.equals(permittedHeaders)) {
             reject(response, 403, "ACCESS_DENIED", "Acesso local negado.");
             return;
         }
-        response.setHeader("Access-Control-Allow-Methods", "GET");
-        response.setHeader("Access-Control-Allow-Headers", SESSION_HEADER);
+        response.setHeader("Access-Control-Allow-Methods", post ? "POST" : "GET");
+        response.setHeader("Access-Control-Allow-Headers", post ? SESSION_HEADER + ", Content-Type" : SESSION_HEADER);
         response.setStatus(204);
     }
 

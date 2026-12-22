@@ -65,7 +65,8 @@ async function start(): Promise<void> {
   const data = !app.isPackaged && process.env['YOUFY_DATA_DIR']
     ? resolve(process.env['YOUFY_DATA_DIR']) : app.getPath('userData');
   try {
-    await backend.start(java, jar, data, development);
+    const media = app.isPackaged ? join(process.resourcesPath, 'media') : join(project, '.local', 'media');
+    await backend.start(java, jar, data, development, media);
   } catch (error) {
     backend.unavailable(error);
     const connection = backend.getConnection();
@@ -105,7 +106,7 @@ async function start(): Promise<void> {
       }
       const connection = backend.getConnection();
       const target = connection.status === 'ready' ? new URL(connection.baseUrl).origin : "'none'";
-      const policy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; "
+      const policy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; "
         + "font-src 'self'; base-uri 'self'; frame-ancestors 'none'; connect-src " + target;
       const headers = { 'Content-Type': type, 'Content-Security-Policy': policy, 'X-Content-Type-Options': 'nosniff' };
       return new Response(new Uint8Array(await readFile(path)), { headers });

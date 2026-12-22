@@ -1,0 +1,94 @@
+package io.youfy.importing;
+
+import io.youfy.YouFyApplication;
+import io.youfy.foundation.LoopbackCredentials;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.boot.web.server.servlet.context.ServletWebServerApplicationContext;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
+import org.springframework.context.annotation.Configuration;
+import tools.jackson.databind.json.JsonMapper;
+import java.net.*;
+import java.net.http.*;
+import java.nio.file.Path;
+import java.util.List;
+import static org.junit.jupiter.api.Assertions.*;
+
+class ImportHttpTest {
+    @TempDir Path root;
+    @Configuration(proxyBeanMethods = false)
+    @org.springframework.context.annotation.Profile("import-fixture")
+    static class Fixture {
+        @Bean @Primary ImportSource fixtureSource() {
+            return new ImportSource() {
+                public Batch inspect(YouTubeLink link) {
+                    return new Batch(List.of(new Video(link.id(), "Fixture", null, 1000L,
+                        URI.create("https://i.ytimg.com/fixture.jpg"), null, null)), false, false);
+                }
+                public Thumbnail thumbnail(URI uri) { return new Thumbnail(new byte[]{1, 2}, "image/jpeg"); }
+            };
+        }
+    }
+
+    @Test void createsSessionAndServesLocalThumbnailWithAuthentication() throws Exception {
+        String renderer = "a".repeat(64);
+        var credentials = new LoopbackCredentials("b".repeat(64), renderer);
+        try (var context = (ServletWebServerApplicationContext) new SpringApplicationBuilder(YouFyApplication.class, Fixture.class)
+             .profiles("import-fixture")
+             .initializers(ctx -> ctx.getBeanFactory().registerSingleton("loopbackCredentials", credentials))
+             .run("--youfy.data-dir=" + root); var client = HttpClient.newHttpClient()) {
+            String base = "http://127.0.0.1:" + context.getWebServer().getPort() + "/api/v1/imports";
+            var json = JsonMapper.builder().build();
+            var cors = HttpRequest.newBuilder(URI.create(base)).header("Origin", "app://youfy")
+                .header("Access-Control-Request-Method", "POST")
+                .header("Access-Control-Request-Headers", "content-type,x-youfy-session")
+                .method("OPTIONS", HttpRequest.BodyPublishers.noBody()).build();
+            assertEquals(204, client.send(cors, HttpResponse.BodyHandlers.discarding()).statusCode());
+            assertEquals(400, post(client, base, renderer, "{\"urls\":[]}").statusCode());
+            var posted = post(client, base, renderer, "{\"urls\":[\"https://youtu.be/abcdefghijk\"]}");
+            assertEquals(202, posted.statusCode(), posted.body());
+            String session = base + "/" + json.readTree(posted.body()).path("id").asString();
+            String item = null;
+            for (int i = 0; i < 100; i++) {
+                var result = client.send(auth(session, renderer).GET().build(), HttpResponse.BodyHandlers.ofString());
+                var view = json.readTree(result.body());
+                if ("completed".equals(view.path("status").asString())) {
+                    var entry = view.path("items").get(0);
+                    assertEquals("Fixture", entry.path("title").asString());
+                    assertFalse(entry.has("thumbnail"));
+                    item = entry.path("id").asString();
+                    break;
+                }
+                Thread.sleep(20);
+            }
+            assertNotNull(item);
+            String image = base + "/items/" + item + "/thumbnail";
+            var response = client.send(auth(image, renderer).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
+            assertEquals(200, response.statusCode());
+            assertEquals("image/jpeg", response.headers().firstValue("Content-Type").orElseThrow());
+            assertEquals(403, client.send(HttpRequest.newBuilder(URI.create(image)).build(),
+                HttpResponse.BodyHandlers.discarding()).statusCode());
+        }
+    }
+
+    @Test void proxyDeniesUnapprovedConnectRequests() throws Exception {
+        try (var proxy = new RestrictedProxy(); var client = new Socket()) {
+            client.connect(proxy.address());
+            client.setSoTimeout(2000);
+            client.getOutputStream().write("CONNECT 127.0.0.1:443 HTTP/1.1\r\n\r\n".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+            assertTrue(new String(client.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.US_ASCII)
+                .startsWith("HTTP/1.1 403"));
+        }
+    }
+
+    private HttpRequest.Builder auth(String url, String token) {
+        return HttpRequest.newBuilder(URI.create(url)).header("Origin", "app://youfy").header("X-YouFy-Session", token);
+    }
+
+    private HttpResponse<String> post(HttpClient client, String url, String token, String body) throws Exception {
+        return client.send(auth(url, token).header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(body)).build(),
+            HttpResponse.BodyHandlers.ofString());
+    }
+}
