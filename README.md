@@ -58,7 +58,9 @@ durante a revisão.
 ### Prévia e conversão individual
 
 Selecione os vídeos válidos, ajuste a taxa de bits e informe início e fim em
-segundos para cada recorte. Deixe os dois campos vazios para usar o áudio
+segundos para cada recorte. Escolha uma pasta local em NTFS e, se quiser,
+informe o nome de cada MP3 ou ative a organização pelos campos de artista e álbum
+disponíveis na origem. Deixe os dois campos de recorte vazios para usar o áudio
 integral. Clique em **Validar prévia** e confira o aviso de qualidade. Você
 pode manter a escolha marcando a confirmação do item ou ajustar os valores e
 validar novamente. Clique em **Confirmar prévia** e depois em **Enviar à fila**.
@@ -75,8 +77,18 @@ o registro anterior. O executor admite até duas conversões simultâneas.
 Ao fechar o aplicativo normalmente, as tarefas ativas são canceladas e as
 pendentes ficam no SQLite para a próxima inicialização. Depois de uma
 interrupção inesperada, uma conversão ativa aparece como falha recuperável,
-salvo quando já havia um pedido de cancelamento. Nesta fase, a conclusão indica
-que o MP3 temporário foi verificado. Publicação, download e ZIP são da Fase 6.
+salvo quando já havia um pedido de cancelamento ou a publicação puder ser
+confirmada pelo arquivo no destino. A conclusão registra o MP3 publicado na
+pasta escolhida. Em **Fila**, use **Salvar MP3** para gravar uma cópia ou marque
+**Incluir no ZIP** nas linhas desejadas e clique em **Exportar ZIP**. Um nome
+já ocupado é preservado e a operação informa a colisão.
+
+A publicação cria um intermediário privado no mesmo volume e usa um hard link
+no NTFS para criar o nome definitivo sem substituir. A intenção no SQLite, a
+identidade física e o checksum permitem reconciliar uma interrupção sem atribuir
+à tarefa um arquivo de terceiros. A reserva de espaço limita o uso temporário
+agregado a 4 GiB, com margem de 512 MiB por volume. Conversões anteriores que
+terminaram antes desta migration podem aparecer na fila sem um arquivo exportável.
 
 Para verificar a codificação individual com mídia sintética, execute
 `.\mvnw.cmd -Dtest=Mp3EncoderTest test` em `backend/` depois de instalar os
@@ -91,6 +103,10 @@ seleção do emissor IPC e validação do anúncio de prontidão. Com os três b
 prontos e Java 21 configurado, execute
 `npm.cmd exec --offline -- electron electron/tests/desktop-smoke.cjs` para
 verificar a janela, a navegação e o encerramento com a API real.
+Execute `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/test-desktop-storage.ps1`
+para verificar, com material sintético, importação, armazenamento individual e em
+lote, cancelamento, colisão e exportação MP3/ZIP. O teste usa um diretório isolado
+em `.local/` e o FFmpeg instalado pelo script de preparação.
 
 Veja o [plano](specs/001-convert-organize-audio/plan.md) e o
 [guia de validação](specs/001-convert-organize-audio/quickstart.md).

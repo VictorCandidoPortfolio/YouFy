@@ -1,5 +1,5 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdir, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -51,11 +51,48 @@ export class BackendProcess {
   private child?: ChildProcessWithoutNullStreams;
   private exited?: Promise<void>;
   private connection: Connection = { status: 'starting' };
+  private controlToken?: string;
+  private readonly pendingControl = new Map<string, (result: unknown) => void>();
 
   constructor(private readonly changed: (status: BackendStatus) => void) {}
 
   getConnection(): Connection {
     return this.connection;
+  }
+
+  control(type: string, payload: Record<string, unknown>): Promise<unknown> {
+    const child = this.child;
+    if (!child || this.connection.status !== 'ready' || this.pendingControl.size >= 16) {
+      return Promise.reject(new Error('Canal local indisponível.'));
+    }
+    const requestId = randomUUID();
+    const line = JSON.stringify({ ...payload, type, requestId }) + '\n';
+    if (Buffer.byteLength(line) >= 8192) return Promise.reject(new Error('Mensagem local inválida.'));
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pendingControl.delete(requestId);
+        reject(new Error('O backend não confirmou a operação.'));
+      }, 15_000);
+      this.pendingControl.set(requestId, result => {
+        clearTimeout(timer);
+        this.pendingControl.delete(requestId);
+        if (result === undefined) reject(new Error('Canal local encerrado.'));
+        else resolve(result);
+      });
+      child.stdin.write(line, error => {
+        if (error) this.pendingControl.get(requestId)?.(undefined);
+      });
+    });
+  }
+
+  async exportResponse(fileId: string | undefined, fileIds: string[] | undefined, signal: AbortSignal): Promise<Response> {
+    const connection = this.connection;
+    if (connection.status !== 'ready' || !this.controlToken) throw new Error('API local indisponível.');
+    const headers = new Headers({ 'X-YouFy-Session': this.controlToken });
+    if (fileIds) headers.set('Content-Type', 'application/json');
+    const path = fileId ? '/files/' + encodeURIComponent(fileId) + '/download' : '/exports/zip';
+    return fetch(connection.baseUrl + path, { headers, method: fileId ? 'GET' : 'POST', signal, redirect: 'error',
+      body: fileIds ? JSON.stringify({ fileIds }) : undefined });
   }
 
   async start(java: string, jar: string, dataDirectory: string, development: boolean, media: string): Promise<void> {
@@ -83,6 +120,8 @@ export class BackendProcess {
     child.stderr.resume();
     this.exited = new Promise((done) => {
       child.once('close', () => {
+        this.controlToken = undefined;
+        for (const resolve of this.pendingControl.values()) resolve(undefined);
         if (this.connection.status !== 'stopping') this.unavailable();
         done();
       });
@@ -109,6 +148,13 @@ export class BackendProcess {
       });
       child.stdin.write(JSON.stringify({ type: 'bootstrap', controlToken, sessionToken, dataDirectory, development }) + '\n');
       const { port } = await handshake;
+      lines.on('line', line => {
+        if (line.length > 8192) return;
+        try {
+          const message = JSON.parse(line) as { type?: string; requestId?: string; result?: unknown };
+          if (message.type === 'control-result' && message.requestId) this.pendingControl.get(message.requestId)?.(message.result);
+        } catch { /* Ignore malformed control responses. */ }
+      });
       const address = 'http://127.0.0.1:' + port;
       const response = await fetch(address + '/api/v1/ready', {
         headers: { 'X-YouFy-Session': controlToken },
@@ -119,6 +165,7 @@ export class BackendProcess {
         throw new BackendStartupError('A API não confirmou a prontidão autenticada.');
       }
       this.connection = { status: 'ready', baseUrl: address + '/api/v1', sessionToken };
+      this.controlToken = controlToken;
       this.changed('ready');
     } catch (error) {
       await this.stop();
@@ -126,9 +173,6 @@ export class BackendProcess {
         throw new BackendStartupError('A API local não respondeu à verificação de prontidão.');
       }
       throw error;
-    } finally {
-      lines.close();
-      child.stdout.resume();
     }
   }
 

@@ -3,6 +3,8 @@ package io.youfy.queue;
 import io.youfy.conversion.ConversionPreviewController;
 import io.youfy.foundation.DatabaseWrites;
 import io.youfy.importing.AudioSource;
+import io.youfy.storage.Publications;
+import io.youfy.storage.StoragePaths;
 import jakarta.annotation.PreDestroy;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.boot.sql.init.dependency.DependsOnDatabaseInitialization;
@@ -11,6 +13,7 @@ import org.springframework.context.event.ContextClosedEvent;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -32,6 +35,8 @@ class ConversionQueue {
     private final DatabaseWrites writes;
     private final AudioSource sources;
     private final QueueWork work;
+    private final Publications publications;
+    private final JsonMapper json = JsonMapper.builder().build();
     private final QueueEvents events = new QueueEvents();
     private final UUID generation = UUID.randomUUID();
     private final ExecutorService workers = Executors.newFixedThreadPool(CONCURRENCY);
@@ -40,15 +45,24 @@ class ConversionQueue {
     private long sequence;
     private boolean closing;
 
-    ConversionQueue(QueueRepository repository, DatabaseWrites writes, AudioSource sources, QueueWork work) {
+    ConversionQueue(QueueRepository repository, DatabaseWrites writes, AudioSource sources, QueueWork work, Publications publications) {
         this.repository = repository;
         this.writes = writes;
         this.sources = sources;
         this.work = work;
+        this.publications = publications;
     }
 
     @EventListener(ApplicationReadyEvent.class)
     synchronized void start() {
+        publications.reapWorkspaces();
+        for (var prepared : publications.pending()) {
+            var attempt = require(prepared.taskId());
+            if (attempt.task().status() == QueueRepository.State.PROCESSING && publications.published(prepared)) {
+                writes.inTransaction(() -> repository.finish(attempt, QueueRepository.State.COMPLETED, null, publications.confirm(prepared)));
+            }
+            publications.cleanup(prepared);
+        }
         writes.inTransaction(() -> { repository.recover(); return null; });
         dispatch();
     }
@@ -82,7 +96,8 @@ class ConversionQueue {
                             List.of(options.warning(source.get().audioBitrate()))));
                         continue;
                     }
-                    accepted.add(repository.create(source.get(), options, payload.toString(), null).task());
+                    var config = publications.configuration(payload, source.get().title(), source.get().videoId());
+                    accepted.add(repository.create(source.get(), options, config.toString(), null).task());
                     remaining--;
                 } catch (IllegalArgumentException e) { rejected.add(reject(id, e.getMessage())); }
             }
@@ -100,6 +115,7 @@ class ConversionQueue {
         var state = attempt.task().status();
         if (state == QueueRepository.State.CANCELLED || attempt.task().cancelRequested()) return attempt.task();
         if (state != QueueRepository.State.PENDING && state != QueueRepository.State.PROCESSING) throw new Conflict();
+        if (publications.reserved(id)) return attempt.task();
         var task = writes.inTransaction(() -> repository.cancel(attempt));
         var control = running.get(id);
         if (control != null) control.set(true);
@@ -140,20 +156,46 @@ class ConversionQueue {
         UUID id = attempt.task().id();
         long[] last = { 0 };
         String failure = "CONVERSION_FAILED";
+        Publications.Prepared prepared = null;
+        boolean reserved = false;
+        boolean published = false;
         try {
-            if (!cancelled.get()) work.perform(attempt, cancelled::get, value -> {
+            if (cancelled.get()) return;
+            var configuration = json.readTree(attempt.configuration());
+            work.verifyDestination(publications, configuration);
+            try (var artifact = work.perform(attempt, cancelled::get, value -> {
                 long now = System.nanoTime();
                 if (last[0] == 0 || now - last[0] >= 500_000_000L) {
                     last[0] = now;
                     progress(id, Math.min(99, Math.max(0, value)));
                 }
-            });
+            })) {
+                if (artifact != null && !cancelled.get()) {
+                    prepared = publications.prepare(id, configuration, artifact.file(), cancelled::get);
+                }
+            }
+            if (prepared != null) {
+                reserved = reserve(prepared);
+                if (reserved) {
+                    publications.publish(prepared);
+                    published = true;
+                }
+            }
             failure = null;
         } catch (Exception e) {
             if (e instanceof InterruptedException) Thread.currentThread().interrupt();
+            if (e instanceof StoragePaths.Failure storageFailure) failure = storageFailure.getMessage();
+            if (reserved && !published) published = publications.published(prepared);
         } finally {
-            complete(id, cancelled.get(), failure);
+            try {
+                complete(id, cancelled.get(), failure, published ? prepared : null);
+                if (prepared != null) publications.cleanup(prepared);
+            } finally { release(id); }
         }
+    }
+
+    private synchronized boolean reserve(Publications.Prepared prepared) {
+        return writes.inTransaction(() -> publications.reserve(prepared));
     }
 
     private synchronized void progress(UUID id, int value) {
@@ -161,22 +203,23 @@ class ConversionQueue {
         if (task != null) emit("task.progress", task);
     }
 
-    private synchronized void complete(UUID id, boolean cancelled, String failure) {
-        try {
-            var current = require(id);
-            var state = cancelled || current.task().cancelRequested() ? QueueRepository.State.CANCELLED
-                : failure == null ? QueueRepository.State.COMPLETED : QueueRepository.State.FAILED;
-            var task = writes.inTransaction(() -> repository.finish(current, state,
-                state == QueueRepository.State.FAILED ? failure : null));
-            emit(switch (state) {
-                case CANCELLED -> "task.cancelled";
-                case COMPLETED -> "task.completed";
-                default -> "task.failed";
-            }, task);
-        } finally {
-            running.remove(id);
-            dispatch();
-        }
+    private synchronized void complete(UUID id, boolean cancelled, String failure, Publications.Prepared published) {
+        var current = require(id);
+        var state = published != null ? QueueRepository.State.COMPLETED
+            : cancelled || current.task().cancelRequested() ? QueueRepository.State.CANCELLED
+            : failure == null ? QueueRepository.State.COMPLETED : QueueRepository.State.FAILED;
+        var task = writes.inTransaction(() -> repository.finish(current, state,
+            state == QueueRepository.State.FAILED ? failure : null, published == null ? null : publications.confirm(published)));
+        emit(switch (state) {
+            case CANCELLED -> "task.cancelled";
+            case COMPLETED -> "task.completed";
+            default -> "task.failed";
+        }, task);
+    }
+
+    private synchronized void release(UUID id) {
+        running.remove(id);
+        dispatch();
     }
 
     private void emit(String event, QueueRepository.Task task) {
@@ -190,7 +233,9 @@ class ConversionQueue {
         synchronized (this) {
             if (closing) return;
             closing = true;
-            for (var id : List.copyOf(running.keySet())) cancel(id);
+            for (var id : List.copyOf(running.keySet())) {
+                if (require(id).task().status() == QueueRepository.State.PROCESSING) cancel(id);
+            }
             workers.shutdown();
         }
         events.close();

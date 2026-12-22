@@ -15,7 +15,7 @@
     "build:frontend": "npm run build --workspace @youfy/frontend",
     "build:electron": "npm run build --workspace @youfy/electron",
     "test:frontend": "npm run test --workspace @youfy/frontend",
-    "test:electron": "node --test electron/tests/bootstrap.test.cjs",
+    "test:electron": "node --test electron/tests/*.test.cjs",
     "dev": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/dev-desktop.ps1"
   }
 }

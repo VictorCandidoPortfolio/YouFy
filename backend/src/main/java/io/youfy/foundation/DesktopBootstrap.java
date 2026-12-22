@@ -1,6 +1,7 @@
 package io.youfy.foundation;
 
 import io.youfy.YouFyApplication;
+import io.youfy.storage.NativeStorage;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.web.server.servlet.context.ServletWebServerApplicationContext;
 import tools.jackson.databind.json.JsonMapper;
@@ -37,8 +38,15 @@ public final class DesktopBootstrap {
                 "port", context.getWebServer().getPort(), "generation", UUID.randomUUID().toString());
             System.out.println(json.writeValueAsString(announce));
             System.out.flush();
+            var storage = context.getBean(NativeStorage.class);
             // Main closes the private pipe on graceful exit and the OS closes it if Main crashes.
-            readLine(System.in);
+            for (String command; (command = readLine(System.in)) != null;) {
+                var request = json.readTree(command);
+                String correlation = UUID.fromString(request.path("requestId").asString()).toString();
+                System.out.println(json.writeValueAsString(Map.of("type", "control-result", "requestId", correlation,
+                    "result", storage.command(request))));
+                System.out.flush();
+            }
         }
     }
 

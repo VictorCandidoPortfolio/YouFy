@@ -32,7 +32,7 @@ class PersistenceTest {
             var factory = context.getBean(EntityManagerFactory.class)
                 .unwrap(org.hibernate.engine.spi.SessionFactoryImplementor.class);
             assertEquals("SQLiteDialect", factory.getJdbcServices().getDialect().getClass().getSimpleName());
-            assertEquals("2", context.getBean(Flyway.class).info().current().getVersion().toString());
+            assertEquals("3", context.getBean(Flyway.class).info().current().getVersion().toString());
             try (var first = source.getConnection(); var second = source.getConnection()) {
                 assertEquals("3.55.0", value(first, "SELECT sqlite_version()"));
                 assertEquals("wal", value(first, "PRAGMA journal_mode"));
@@ -79,7 +79,7 @@ class PersistenceTest {
                 .locations("classpath:db/migration", "classpath:db/upgrade-fixture").load();
             assertEquals(1, flyway.migrate().migrationsExecuted);
             assertTrue(flyway.validateWithResult().validationSuccessful);
-            assertEquals("3", flyway.info().current().getVersion().toString());
+            assertEquals("4", flyway.info().current().getVersion().toString());
         }
         assertFalse(Files.exists(folder.resolve("inherited-development")));
     }

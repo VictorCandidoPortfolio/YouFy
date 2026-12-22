@@ -1,6 +1,8 @@
 package io.youfy.queue;
 
 import io.youfy.conversion.IndividualConversion;
+import io.youfy.storage.Publications;
+import tools.jackson.databind.JsonNode;
 import org.springframework.stereotype.Component;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntConsumer;
@@ -10,11 +12,11 @@ class QueueWork {
     private final IndividualConversion conversion;
 
     QueueWork(IndividualConversion conversion) { this.conversion = conversion; }
+    void verifyDestination(Publications publications, JsonNode configuration) throws java.io.IOException {
+        publications.verifyDestination(configuration);
+    }
 
-    void perform(QueueRepository.Attempt attempt, BooleanSupplier cancelled, IntConsumer progress) throws Exception {
-        // This phase verifies the temporary MP3. Publication is a later operation.
-        try (var artifact = conversion.convert(attempt.source(), attempt.options(), true, progress, cancelled)) {
-            if (!java.nio.file.Files.isRegularFile(artifact.file())) throw new java.io.IOException("MISSING_RESULT");
-        }
+    IndividualConversion.Output perform(QueueRepository.Attempt attempt, BooleanSupplier cancelled, IntConsumer progress) throws Exception {
+        return conversion.convert(attempt.source(), attempt.options(), true, progress, cancelled);
     }
 }

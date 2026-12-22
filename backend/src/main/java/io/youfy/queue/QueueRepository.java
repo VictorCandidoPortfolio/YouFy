@@ -73,12 +73,17 @@ class QueueRepository {
     }
 
     Task finish(Attempt attempt, State state, String error) {
+        return finish(attempt, state, error, null);
+    }
+
+    Task finish(Attempt attempt, State state, String error, UUID fileId) {
         Task task = attempt.task();
-        jdbc.update("""
-            UPDATE conversion_attempt SET status=?,finished_at=?,progress=?,error_code=?,version=version+1
+        int updated = jdbc.update("""
+            UPDATE conversion_attempt SET status=?,finished_at=?,progress=?,error_code=?,file_id=?,version=version+1
             WHERE id=? AND status=? AND version=?
             """, state.name(), now(), state == State.COMPLETED ? 100 : task.progress(), error,
-            task.id().toString(), task.status().name(), task.version());
+            fileId == null ? null : fileId.toString(), task.id().toString(), task.status().name(), task.version());
+        if (updated != 1) throw new IllegalStateException("Task state changed before finalization");
         return get(task.id()).task();
     }
 
@@ -105,6 +110,12 @@ class QueueRepository {
         String error = row.getString("error_code");
         String message = error == null ? null : switch (error) {
             case "INTERRUPTED" -> "A conversão foi interrompida. Tente novamente.";
+            case "OUTPUT_COLLISION" -> "Já existe um arquivo com esse nome na pasta escolhida.";
+            case "DESTINATION_REQUIRED", "DESTINATION_UNAVAILABLE", "UNSAFE_PATH" -> "Escolha novamente uma pasta de destino válida.";
+            case "DESTINATION_NOT_WRITABLE" -> "A pasta de destino não permite gravação.";
+            case "DESTINATION_VOLUME_UNSUPPORTED" -> "O volume não é compatível com a publicação segura.";
+            case "TEMPORARY_PROTECTION_FAILED" -> "Não foi possível proteger os arquivos temporários.";
+            case "INSUFFICIENT_STORAGE" -> "Espaço disponível insuficiente.";
             default -> "Não foi possível converter o áudio.";
         };
         var task = new Task(UUID.fromString(row.getString("id")), source.title(), row.getString("source_url"),

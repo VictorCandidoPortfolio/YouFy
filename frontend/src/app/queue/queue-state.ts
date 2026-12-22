@@ -1,7 +1,7 @@
 export type Status = 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED' | 'CANCELLED';
 export interface Task {
   id: string; title?: string; sourceUrl: string; createdAt: string; status: Status;
-  version: number; progress?: number; errorMessage?: string; cancelRequested: boolean; retryOfTaskId?: string;
+  version: number; progress?: number; errorMessage?: string; cancelRequested: boolean; retryOfTaskId?: string; fileId?: string;
 }
 export interface Snapshot { generation: string; sequence: number; tasks: Task[]; }
 export interface QueueEvent { generation: string; sequence: number; task?: Task; }

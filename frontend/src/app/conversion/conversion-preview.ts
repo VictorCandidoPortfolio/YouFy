@@ -1,9 +1,10 @@
 import { Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
 import { confirmedBatch, conversionItem, previewBatch, submitBatch, rates, type ConversionItem, type Validation } from './conversion-form';
+import { Destination } from '../storage/destination';
 
-interface Selection { id: string; title?: string; url: string; durationMs?: number; }
-interface Draft { quality: number; start: string; end: string; }
-const defaultDraft: Draft = { quality: 192, start: '', end: '' };
+interface Selection { id: string; title?: string; url: string; durationMs?: number; suggestedMetadata?: { artist?: string; album?: string }; }
+interface Draft { quality: number; start: string; end: string; fileName: string; organize: boolean; }
+const defaultDraft: Draft = { quality: 192, start: '', end: '', fileName: '', organize: false };
 
 @Component({
   selector: 'youfy-conversion-preview',
@@ -13,6 +14,7 @@ const defaultDraft: Draft = { quality: 192, start: '', end: '' };
 export class ConversionPreview {
   readonly selection = input.required<Selection[]>();
   protected readonly rates = rates;
+  protected readonly destination = inject(Destination);
   private readonly drafts = signal<Record<string, Draft>>({});
   private readonly result = signal<{ signature: string; input: ConversionItem[]; items: Validation[] } | null>(null);
   private readonly acknowledged = signal<ReadonlySet<string>>(new Set());
@@ -23,7 +25,8 @@ export class ConversionPreview {
   protected readonly submissionFeedback = signal('');
   private submission?: { body: string; key: string };
   private readonly abort = new AbortController();
-  private readonly signature = computed(() => JSON.stringify(this.selection().map(item => [item.id, this.draft(item.id)])));
+  private readonly signature = computed(() => JSON.stringify([this.destination.state().selection?.grantId,
+    this.selection().map(item => [item.id, this.draft(item.id)])]));
   protected readonly current = computed(() => {
     const result = this.result();
     return result?.signature === this.signature() ? result : null;
@@ -50,9 +53,13 @@ export class ConversionPreview {
     this.confirmed.set(false);
     try {
       const signature = this.signature();
-      const input = this.selection().map(({id}) => {
+      const grant = this.destination.state().selection;
+      if (!grant) throw new Error('Escolha uma pasta de destino.');
+      const input = this.selection().map(({id, suggestedMetadata}) => {
         const draft = this.draft(id);
-        return conversionItem(id, draft.quality, draft.start, draft.end);
+        return { ...conversionItem(id, draft.quality, draft.start, draft.end), destinationGrantId: grant.grantId,
+          fileName: draft.fileName || undefined, organizeByArtistAlbum: draft.organize,
+          metadata: { artist: suggestedMetadata?.artist, album: suggestedMetadata?.album } };
       });
       const { items } = await previewBatch({ items: input }, this.abort.signal);
       if (signature === this.signature()) this.result.set({ signature, input, items });
@@ -116,6 +123,9 @@ export class ConversionPreview {
       INVALID_CONFIGURATION: 'Configuração inválida.',
       QUALITY_CONFIRMATION_REQUIRED: 'Confirme o aviso de qualidade.',
       QUEUE_LIMIT: 'Limite de tarefas pendentes atingido.',
+      DESTINATION_REQUIRED: 'Escolha uma pasta de destino.',
+      DESTINATION_UNAVAILABLE: 'O destino ficou indisponível. Escolha a pasta novamente.',
+      INVALID_FILE_NAME: 'Use um nome de arquivo válido, sem caminhos ou nomes reservados.',
     } as Record<string, string>)[code] ?? code;
   }
 

@@ -118,7 +118,7 @@ class LoopbackFilter extends OncePerRequestFilter {
     }
 
     private static boolean acceptsJson(HttpServletRequest request) {
-        return java.util.Set.of("/api/v1/imports", "/api/v1/tasks/preview", "/api/v1/tasks").contains(request.getRequestURI());
+        return java.util.Set.of("/api/v1/imports", "/api/v1/tasks/preview", "/api/v1/tasks", "/api/v1/exports/zip").contains(request.getRequestURI());
     }
 
     private void reject(HttpServletResponse response, int status, String code, String message) throws IOException {

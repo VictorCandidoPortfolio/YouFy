@@ -20,6 +20,8 @@ describe('conversion form', () => {
     const fetch = vi.fn().mockResolvedValue(new Response('{"accepted":[],"rejected":[]}'));
     vi.stubGlobal('fetch', fetch);
     window.youfy = {
+      chooseDestination: async () => ({ status: 'cancelled' }),
+      saveExport: async () => ({ cancelled: true, saved: false }),
       getConnection: async () => ({ status: 'ready', baseUrl: 'http://127.0.0.1:1/api/v1', sessionToken: 'fixture' }),
       onBackendStatus: () => () => undefined,
     };

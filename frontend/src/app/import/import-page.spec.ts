@@ -16,6 +16,8 @@ describe('ImportPage', () => {
   it('shows feedback and reviews a result without optional fields', async () => {
     const original = window.youfy;
     window.youfy = {
+      chooseDestination: async () => ({ status: 'cancelled' }),
+      saveExport: async () => ({ cancelled: true, saved: false }),
       getConnection: async () => ({ status: 'ready', baseUrl: 'http://127.0.0.1:1/api/v1', sessionToken: 'fixture' }),
       onBackendStatus: () => () => undefined,
     };

@@ -6,6 +6,8 @@ export interface ConversionItem {
   endMs?: number;
   metadata: Record<string, unknown>;
   organizeByArtistAlbum: boolean;
+  destinationGrantId?: string;
+  fileName?: string;
   qualityWarningAcknowledged?: boolean;
 }
 export interface Validation { importItemId: string; errors: string[]; warnings: string[]; }

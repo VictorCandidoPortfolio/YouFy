@@ -41,7 +41,7 @@ class Mp3EncoderTest {
         when(origin.find(id)).thenReturn(Optional.of(item));
         when(origin.extract(eq(item), any(Path.class), any(java.util.function.BooleanSupplier.class))).thenAnswer(invocation ->
             Files.copy(source, invocation.getArgument(1, Path.class).resolve("source.wav")));
-        var conversion = new IndividualConversion(origin, folder.toString(), media.toString());
+        var conversion = new IndividualConversion(origin, folder.toString(), media.toString(), new io.youfy.storage.StorageBudget());
         var options = new ConversionOptions(192, 10_000L, 30_000L, 40_000L);
         var phases = new ArrayList<Integer>();
         assertThrows(IllegalArgumentException.class, () -> conversion.convert(id, options, false, phases::add));

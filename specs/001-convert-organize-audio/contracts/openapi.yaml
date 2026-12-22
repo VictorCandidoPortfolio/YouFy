@@ -255,6 +255,10 @@ components:
               code: { type: string }
               detail: { type: string }
               field: { type: string }
+              missingFileIds:
+                description: Identificadores ausentes quando code é FILE_MISSING.
+                type: array
+                items: { type: string, format: uuid }
   schemas:
     Readiness:
       type: object

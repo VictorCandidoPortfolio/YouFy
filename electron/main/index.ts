@@ -1,8 +1,9 @@
-import { app, BrowserWindow, ipcMain, protocol, session } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, protocol, session } from 'electron';
 import { watchFile, unwatchFile } from 'node:fs';
 import { readFile, realpath } from 'node:fs/promises';
 import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { BackendProcess, validSender } from './bootstrap';
+import { chooseDestination, exportSelection, saveExport } from './storage';
 
 const url = 'app://youfy';
 const routes = new Set(['/', '/importacao', '/fila', '/historico', '/configuracoes']);
@@ -118,6 +119,26 @@ async function start(): Promise<void> {
   ipcMain.handle('youfy:connection', (event, ...args: unknown[]) => {
     if (args.length || !validSender(window, event)) throw new Error('IPC negado.');
     return backend.getConnection();
+  });
+  ipcMain.handle('youfy:destination', async (event, ...args: unknown[]) => {
+    if (args.length || !window || !validSender(window, event)) throw new Error('IPC negado.');
+    const result = await dialog.showOpenDialog(window, { title: 'Escolher pasta de destino', properties: ['openDirectory'] });
+    return chooseDestination(result.canceled ? undefined : result.filePaths[0], path => backend.control('chooseDestination', { path }));
+  });
+  ipcMain.handle('youfy:save-export', async (event, ...args: unknown[]) => {
+    if (args.length !== 1 || !window || !validSender(window, event)) throw new Error('IPC negado.');
+    const selection = exportSelection(args[0]);
+    if (!selection) throw new Error('Seleção inválida.');
+    const extension = 'fileId' in selection ? 'mp3' : 'zip';
+    const result = await dialog.showSaveDialog(window, {
+      title: 'Salvar exportação', defaultPath: 'youfy.' + extension,
+      filters: [{ name: extension.toUpperCase(), extensions: [extension] }],
+    });
+    if (result.canceled || !result.filePath) return { cancelled: true, saved: false };
+    if (extname(result.filePath).toLowerCase() !== '.' + extension) {
+      return { cancelled: false, saved: false, message: 'Use a extensão .' + extension + ' para salvar a exportação.' };
+    }
+    return saveExport(backend, selection, result.filePath);
   });
   const mainWindow = new BrowserWindow({
     show: false,

@@ -3,6 +3,8 @@ package io.youfy.queue;
 import io.youfy.YouFyApplication;
 import io.youfy.foundation.LoopbackCredentials;
 import io.youfy.importing.AudioSource;
+import io.youfy.storage.Publications;
+import io.youfy.conversion.IndividualConversion;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.builder.SpringApplicationBuilder;
@@ -33,12 +35,14 @@ class QueueIntegrationTest {
         }
         @Bean @Primary QueueWork testWork() {
             return new QueueWork(null) {
-                @Override void perform(QueueRepository.Attempt attempt, BooleanSupplier cancelled, IntConsumer progress) throws Exception {
+                @Override void verifyDestination(Publications publications, tools.jackson.databind.JsonNode configuration) { }
+                @Override IndividualConversion.Output perform(QueueRepository.Attempt attempt, BooleanSupplier cancelled, IntConsumer progress) throws Exception {
                     progress.accept(40);
                     if (attempt.options().quality() == 128 && attempt.task().retryOfTaskId() == null) throw new java.io.IOException();
                     if (attempt.options().quality() == 320) {
                         while (!cancelled.getAsBoolean()) Thread.sleep(10);
                     }
+                    return null;
                 }
             };
         }
@@ -50,6 +54,8 @@ class QueueIntegrationTest {
             .profiles("queue-fixture").initializers(ctx -> ctx.getBeanFactory().registerSingleton("loopbackCredentials", credentials))
             .run("--youfy.data-dir=" + root); var client = HttpClient.newHttpClient()) {
             String base = "http://127.0.0.1:" + context.getWebServer().getPort() + "/api/v1";
+            var grant = context.getBean(Publications.class).choose(root);
+            assertEquals("selected", grant.status(), grant.toString());
             var json = JsonMapper.builder().build();
             var request = request(base + "/events", credentials.session()).header("Accept", "text/event-stream").build();
             var eventResponse = client.send(request, HttpResponse.BodyHandlers.ofLines());
@@ -61,9 +67,9 @@ class QueueIntegrationTest {
                 var ready = json.readTree(readyFrame.get("data"));
                 String batch = """
                     {"items":[
-                    {"importItemId":"%s","quality":128,"metadata":{},"organizeByArtistAlbum":false,"qualityWarningAcknowledged":true},
+                    {"importItemId":"%s","quality":128,"metadata":{},"organizeByArtistAlbum":false,"qualityWarningAcknowledged":true,"destinationGrantId":"%s"},
                     {"importItemId":"11111111-1111-1111-1111-111111111111","quality":128,"metadata":{},"organizeByArtistAlbum":false}]}
-                    """.formatted(VALID);
+                    """.formatted(VALID, grant.grantId());
                 var response = submit(client, base, credentials.session(), batch);
                 assertEquals(202, response.statusCode(), response.body());
                 assertEquals(response.body(), submit(client, base, credentials.session(), batch).body());
