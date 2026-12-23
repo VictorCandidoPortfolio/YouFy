@@ -1,23 +1,52 @@
-<header>
-  <h1>YouFy</h1>
-  <p role="status">{{ diagnostic() ?? statusText[status()] }}</p>
-</header>
-@if (status() === 'ready') {
-  <nav aria-label="Áreas do YouFy">
-    <a routerLink="/importacao" routerLinkActive="active" #importLink="routerLinkActive" ariaCurrentWhenActive="page">Importação</a>
-    <a routerLink="/fila" routerLinkActive="active" #queueLink="routerLinkActive" ariaCurrentWhenActive="page">Fila</a>
-    <a routerLink="/historico" routerLinkActive="active" ariaCurrentWhenActive="page">Histórico</a>
-    <a routerLink="/configuracoes" routerLinkActive="active" ariaCurrentWhenActive="page">Configurações</a>
-  </nav>
-  @if (!importLink.isActive) {
-    @if (imports.busy()) { <p role="status">Importação em andamento…</p> }
-    @else if (imports.error()) { <p role="alert">{{ imports.error() }}</p> }
-    @else if (imports.completed()) { <p role="status">Importação concluída.</p> }
-  }
-  @if (!queueLink.isActive) {
-    @if (exports.busy()) { <p role="status">Exportação em andamento…</p> }
-    @else if (exports.error()) { <p role="alert">{{ exports.error() }}</p> }
-    @else if (exports.saved()) { <p role="status">Exportação salva.</p> }
-  }
-  <main><router-outlet /></main>
-}
+<div class="app-shell">
+  <aside class="sidebar">
+    <header class="brand">
+      <h1><span class="visually-hidden">YouFy</span><img class="brand__wordmark" src="assets/youfy-logo.png" alt="" width="140"><img class="brand__symbol" src="assets/youfy-simbolo.png" alt="" width="30"></h1>
+    </header>
+      <nav class="sidebar__nav" [hidden]="status() !== 'ready'" aria-label="Áreas do YouFy">
+        <a routerLink="/importacao" routerLinkActive="active" #importLink="routerLinkActive" ariaCurrentWhenActive="page" title="Importação">
+          <youfy-icon name="link-2" /><span>Importação</span>
+        </a>
+        <a routerLink="/fila" routerLinkActive="active" #queueLink="routerLinkActive" ariaCurrentWhenActive="page" title="Fila">
+          <youfy-icon name="list-music" /><span>Fila</span>
+        </a>
+        <a routerLink="/historico" routerLinkActive="active" ariaCurrentWhenActive="page" title="Histórico">
+          <youfy-icon name="history" /><span>Histórico</span>
+        </a>
+        <a routerLink="/configuracoes" routerLinkActive="active" ariaCurrentWhenActive="page" title="Configurações">
+          <youfy-icon name="settings-2" /><span>Configurações</span>
+        </a>
+      </nav>
+    <footer class="sidebar__footer">
+      <p class="connection" [attr.data-state]="status()" role="status" [attr.title]="diagnostic() ?? statusText[status()]">
+        <span class="connection__dot" aria-hidden="true"></span>
+        <span class="connection__label">{{ diagnostic() ?? statusText[status()] }}</span>
+      </p>
+    </footer>
+  </aside>
+    @if (status() === 'ready') {
+      <main id="main-content" class="workspace">
+        <div class="workspace__inner">
+          @if (!importLink.isActive) {
+            @if (imports.busy()) { <p class="feedback" role="status">Importação em andamento…</p> }
+            @else if (imports.error()) { <p class="feedback feedback--error" role="alert">{{ imports.error() }}</p> }
+            @else if (imports.completed()) { <p class="feedback feedback--success" role="status">Importação concluída.</p> }
+          }
+          @if (!queueLink.isActive) {
+            @if (exports.busy()) { <p class="feedback" role="status">Exportação em andamento…</p> }
+            @else if (exports.error()) { <p class="feedback feedback--error" role="alert">{{ exports.error() }}</p> }
+            @else if (exports.saved()) { <p class="feedback feedback--success" role="status">Exportação salva.</p> }
+          }
+          <router-outlet />
+        </div>
+      </main>
+    } @else {
+      <main id="main-content" class="workspace workspace--waiting">
+        <div class="empty-state">
+          <span class="icon-tile"><youfy-icon name="plug" /></span>
+          <h2>{{ status() === 'unavailable' ? 'Conexão indisponível' : 'Conexão local' }}</h2>
+          <p>{{ diagnostic() ?? statusText[status()] }}</p>
+        </div>
+      </main>
+    }
+</div>

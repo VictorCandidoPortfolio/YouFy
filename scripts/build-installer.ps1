@@ -81,7 +81,7 @@ try {
 
     New-Item -ItemType Directory -Path (Join-Path $resources 'backend') | Out-Null
     $jar = Join-Path $resources 'backend/youfy-backend.jar'
-    Copy-Item -LiteralPath (Join-Path $project 'backend/target/youfy-backend-0.1.0-SNAPSHOT.jar') -Destination $jar
+    Copy-Item -LiteralPath (Join-Path $project 'backend/target/youfy-backend-0.1.2.jar') -Destination $jar
     Copy-Item -LiteralPath (Join-Path $project 'electron/THIRD-PARTY.md') -Destination $notices
     Copy-Item -LiteralPath (Join-Path $project 'node_modules/electron/dist/LICENSE'), (Join-Path $project 'node_modules/electron/dist/LICENSES.chromium.html') -Destination $notices
     $angular = Join-Path $project 'frontend/dist/youfy/3rdpartylicenses.txt'

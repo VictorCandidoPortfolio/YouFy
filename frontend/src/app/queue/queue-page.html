@@ -1,0 +1,72 @@
+<header class="page-heading">
+  <div><h2>Fila</h2><p class="muted">Acompanhe as conversões e exporte seus arquivos.</p></div>
+  @if (queue.snapshot()?.tasks?.some(hasFile)) {
+    <button class="button button--primary" type="button" [disabled]="!selected().size || exporting()" (click)="save({fileIds: selectedIds()})">
+      <youfy-icon name="package" /> Exportar ZIP @if (selected().size) { <span class="tabular">({{ selected().size }})</span> }
+    </button>
+  }
+</header>
+
+<div class="flow">
+  @if (!queue.connected()) { <p class="feedback" role="status">Aguardando conexão com a fila.</p> }
+  @if (error()) { <p class="feedback feedback--error" role="alert">{{ error() }}</p> }
+  @if (exports.error()) { <p class="feedback feedback--error" role="alert">{{ exports.error() }}</p> }
+  @if (exporting()) { <p class="feedback" role="status">Exportação em andamento…</p> }
+  @if (saved()) { <p class="feedback feedback--success" role="status"><youfy-icon name="check" /> Exportação salva.</p> }
+  @if (queue.snapshot()?.tasks; as tasks) {
+    <section class="panel" aria-labelledby="tasks-heading">
+      <div class="list-heading"><span id="tasks-heading">Tarefas</span><span class="badge tabular">{{ tasks.length }}</span></div>
+      @if (!tasks.length) {
+        <div class="empty-state">
+          <span class="icon-tile icon-tile--muted"><youfy-icon name="list-music" /></span>
+          <h3>Nenhuma tarefa na fila</h3>
+          <p>As conversões enviadas pela tela de importação aparecem aqui.</p>
+        </div>
+      }
+      <ul class="task-list">
+        @for (task of tasks; track task.id) {
+          <li class="task-row">
+            <div class="task-row__main">
+              <span class="icon-tile icon-tile--muted"><youfy-icon name="music-2" /></span>
+              <div>
+                <strong class="wrap-text">{{ task.title || task.sourceUrl }}</strong>
+                @if (task.errorMessage) { <p class="small task-row__error">{{ task.errorMessage }}</p> }
+              </div>
+            </div>
+            <div class="task-row__progress">
+              <div class="task-row__state">
+                <span class="badge badge--state" [attr.data-state]="task.status">
+                  {{ task.cancelRequested && task.status === 'PROCESSING' ? 'Cancelando…' : labels[task.status] }}
+                </span>
+                @if (task.progress != null) { <span class="muted small tabular">{{ task.progress }}%</span> }
+              </div>
+              @if (task.progress != null || task.status === 'PROCESSING') {
+                <progress class="progress" max="100" [attr.value]="task.progress ?? null"
+                          [attr.data-state]="task.status" [attr.aria-label]="'Progresso de ' + (task.title || task.sourceUrl)"></progress>
+              }
+            </div>
+            <div class="actions task-row__actions">
+              @if (task.fileId; as fileId) {
+                <button class="button button--compact" type="button" [disabled]="exporting()" (click)="save({fileId})">
+                  <youfy-icon name="download" /> Salvar MP3
+                </button>
+                <label class="check"><input type="checkbox" [checked]="selected().has(fileId)" [disabled]="exporting()"
+                              (change)="select(fileId, $any($event.target).checked)"> Incluir no ZIP</label>
+              }
+              @if ((task.status === 'PENDING' || task.status === 'PROCESSING') && !task.cancelRequested) {
+                <button class="button button--compact" type="button" [disabled]="!queue.connected() || busy()" (click)="action(task, 'cancel')">
+                  <youfy-icon name="x" /> Cancelar
+                </button>
+              }
+              @if (task.status === 'FAILED' && !retried(tasks, task.id)) {
+                <button class="button button--compact" type="button" [disabled]="!queue.connected() || busy()" (click)="action(task, 'retry')">
+                  <youfy-icon name="rotate-ccw" /> Tentar novamente
+                </button>
+              }
+            </div>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+</div>

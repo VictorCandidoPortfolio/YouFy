@@ -2,6 +2,7 @@ import { Component, DestroyRef, computed, effect, inject, input, signal } from '
 import { confirmedBatch, conversionItem, previewBatch, submitBatch, rates, type ConversionItem, type Validation } from './conversion-form';
 import { Destination } from '../storage/destination';
 import { SettingsClient } from '../settings/settings-client';
+import { Icon } from '../ui/icon';
 import { metadataDraft, metadataFields, metadataPayload, prepareCover, type Metadata, type MetadataDraft } from '../metadata/metadata';
 
 interface Selection { id: string; title?: string; url: string; durationMs?: number; suggestedMetadata?: Metadata; thumbnailAvailable?: boolean; }
@@ -12,6 +13,7 @@ const defaultDraft: Draft = { start: '', end: '', fileName: '', organize: false 
 @Component({
   selector: 'youfy-conversion-preview',
   standalone: true,
+  imports: [Icon],
   templateUrl: './conversion-preview.html',
 })
 export class ConversionPreview {

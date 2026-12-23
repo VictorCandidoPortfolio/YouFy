@@ -1,61 +1,97 @@
-<h2>Histórico</h2>
-<form (submit)="$event.preventDefault(); search(query.value, status.value, from.value, to.value)">
-  <label>Pesquisar por título ou origem <input #query name="q" type="search" maxlength="200"></label>
-  <label>Estado
-    <select #status name="status">
-      <option value="">Todos</option>
-      @for (state of states; track state) { <option [value]="state">{{ labels[state] }}</option> }
-    </select>
-  </label>
-  <label>De <input #from type="date" name="from"></label>
-  <label>Até <input #to type="date" name="to"></label>
-  <button type="submit" [disabled]="busy()">Pesquisar</button>
-</form>
-@if (busy()) { <p role="status">Atualizando histórico…</p> }
-@if (error()) { <p role="alert">{{ error() }}</p> }
-@if (feedback()) { <p role="status">{{ feedback() }}</p> }
-@if (result(); as history) {
-  @if (!history.items.length && !busy()) { <p>Nenhum registro encontrado.</p> }
-  @for (entry of history.items; track entry.id) {
-    <article>
-      <h3>{{ entry.configuration.metadata.title || entry.title || entry.sourceUrl }}</h3>
-      <p>{{ entry.sourceUrl }} · {{ entry.createdAt | date:'dd/MM/yyyy HH:mm' }} · {{ labels[entry.status] }}</p>
-      @if (entry.filePath) {
-        <p>{{ entry.filePath }} · {{ entry.fileAvailable ? 'Arquivo disponível' : 'Arquivo indisponível' }}</p>
+<header class="page-heading">
+  <div><h2>Histórico</h2><p class="muted">Consulte as conversões e localize os arquivos salvos.</p></div>
+</header>
+<div class="flow">
+  <form class="panel panel--pad history-toolbar" (submit)="$event.preventDefault(); search(query.value, status.value, from.value, to.value)">
+    <label class="field history-toolbar__query"><span>Título ou origem</span>
+      <span class="search-control"><youfy-icon name="search" /><input #query name="q" type="search" maxlength="200" placeholder="Pesquisar…"></span>
+    </label>
+    <label class="field"><span>Estado</span>
+      <select #status name="status">
+        <option value="">Todos</option>
+        @for (state of states; track state) { <option [value]="state">{{ labels[state] }}</option> }
+      </select>
+    </label>
+    <label class="field"><span>De</span><input #from type="date" name="from"></label>
+    <label class="field"><span>Até</span><input #to type="date" name="to"></label>
+    <button class="button button--primary" type="submit" [disabled]="busy()">Pesquisar</button>
+  </form>
+  @if (busy()) { <p class="feedback" role="status">Atualizando histórico…</p> }
+  @if (error()) { <p class="feedback feedback--error" role="alert">{{ error() }}</p> }
+  @if (feedback()) { <p class="feedback feedback--success" role="status"><youfy-icon name="check" /> {{ feedback() }}</p> }
+  @if (result(); as history) {
+    <section class="panel" aria-labelledby="history-results">
+      <div class="list-heading"><span id="history-results">Conversões</span><span class="badge tabular">{{ history.total }}</span></div>
+      @if (!history.items.length && !busy()) {
+        <div class="empty-state">
+          <span class="icon-tile icon-tile--muted"><youfy-icon name="history" /></span><h3>Nenhum registro encontrado.</h3>
+          <p>Quando houver conversões para os filtros selecionados, elas aparecerão aqui.</p>
+        </div>
       }
-      <details>
-        <summary>Configuração da conversão</summary>
-        <ul>
-          <li>Qualidade: {{ entry.configuration.quality }} kb/s</li>
-          @if (entry.configuration.startMs != null && entry.configuration.endMs != null) {
-            <li>Trecho: {{ entry.configuration.startMs / 1000 }} a {{ entry.configuration.endMs / 1000 }} s</li>
-          }
-          @if (entry.configuration.destinationDisplayPath; as destination) { <li>Destino: {{ destination }}</li> }
-          @if (entry.configuration.fileName; as filename) { <li>Nome solicitado: {{ filename }}</li> }
-          @if (entry.configuration.metadata.title; as value) { <li>Título: {{ value }}</li> }
-          @if (entry.configuration.metadata.artist; as value) { <li>Artista: {{ value }}</li> }
-          @if (entry.configuration.metadata.album; as value) { <li>Álbum: {{ value }}</li> }
-          @if (entry.configuration.metadata.genre; as value) { <li>Gênero: {{ value }}</li> }
-          @if (entry.configuration.metadata.year; as value) { <li>Ano: {{ value }}</li> }
-          @if (entry.configuration.metadata.trackNumber; as value) { <li>Faixa: {{ value }}</li> }
-          @if (entry.configuration.coverSource; as cover) { <li>Capa: {{ cover === 'original' ? 'Imagem original' : 'Imagem local' }}</li> }
-          @if (entry.configuration.organizeByArtistAlbum) { <li>Organização por artista e álbum ativada</li> }
-        </ul>
-      </details>
-      @if (pendingRemoval()?.id === entry.id) {
-        <p>Remover este registro do histórico? O arquivo associado será preservado.</p>
-        <button type="button" [disabled]="busy()" (click)="remove()">Confirmar remoção</button>
-        <button type="button" [disabled]="busy()" (click)="pendingRemoval.set(null)">Cancelar</button>
-      } @else {
-        <button type="button" [disabled]="busy()" (click)="pendingRemoval.set(entry)">Remover registro</button>
+      @if (history.items.length) {
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Tabela de conversões">
+          <table class="history-table">
+            <thead><tr><th scope="col">Conteúdo</th><th scope="col">Data</th><th scope="col">Estado</th><th scope="col">Arquivo</th><th scope="col">Ações</th></tr></thead>
+            <tbody>
+              @for (entry of history.items; track entry.id) {
+                <tr data-history-entry>
+                  <th scope="row">
+                    <strong>{{ entry.configuration.metadata.title || entry.title || entry.sourceUrl }}</strong>
+                    <span class="muted small history-origin" [title]="entry.sourceUrl">{{ entry.sourceUrl }}</span>
+                    <details class="history-details">
+                      <summary>Configuração da conversão <youfy-icon class="disclosure" name="chevron-down" /></summary>
+                      <ul>
+                        <li>Qualidade: {{ entry.configuration.quality }} kb/s</li>
+                        @if (entry.configuration.startMs != null && entry.configuration.endMs != null) {
+                          <li>Trecho: {{ entry.configuration.startMs / 1000 }} a {{ entry.configuration.endMs / 1000 }} s</li>
+                        }
+                        @if (entry.configuration.destinationDisplayPath; as destination) { <li>Destino: {{ destination }}</li> }
+                        @if (entry.configuration.fileName; as filename) { <li>Nome solicitado: {{ filename }}</li> }
+                        @if (entry.configuration.metadata.title; as value) { <li>Título: {{ value }}</li> }
+                        @if (entry.configuration.metadata.artist; as value) { <li>Artista: {{ value }}</li> }
+                        @if (entry.configuration.metadata.album; as value) { <li>Álbum: {{ value }}</li> }
+                        @if (entry.configuration.metadata.genre; as value) { <li>Gênero: {{ value }}</li> }
+                        @if (entry.configuration.metadata.year; as value) { <li>Ano: {{ value }}</li> }
+                        @if (entry.configuration.metadata.trackNumber; as value) { <li>Faixa: {{ value }}</li> }
+                        @if (entry.configuration.coverSource; as cover) { <li>Capa: {{ cover === 'original' ? 'Imagem original' : 'Imagem local' }}</li> }
+                        @if (entry.configuration.organizeByArtistAlbum) { <li>Organização por artista e álbum ativada</li> }
+                      </ul>
+                    </details>
+                  </th>
+                  <td class="muted tabular">{{ entry.createdAt | date:'dd/MM/yyyy HH:mm' }}</td>
+                  <td><span class="badge badge--state" [attr.data-state]="entry.status">{{ labels[entry.status] }}</span></td>
+                  <td>
+                    @if (entry.filePath) {
+                      <p class="small wrap-text">{{ entry.filePath }}</p>
+                      <span class="muted small">{{ entry.fileAvailable ? 'Arquivo disponível' : 'Arquivo indisponível' }}</span>
+                    } @else { <span class="muted">—</span> }
+                  </td>
+                  <td>
+                    @if (pendingRemoval()?.id === entry.id) {
+                      <div class="remove-confirmation">
+                        <p class="small">O arquivo associado será preservado.</p>
+                        <button class="button button--compact button--danger" type="button" [disabled]="busy()" (click)="remove()">Confirmar remoção</button>
+                        <button class="button button--compact button--ghost" type="button" [disabled]="busy()" (click)="pendingRemoval.set(null)">Cancelar</button>
+                      </div>
+                    } @else {
+                      <button class="button button--compact button--ghost button--danger" type="button" [disabled]="busy()" (click)="pendingRemoval.set(entry)">
+                        <youfy-icon name="trash-2" /> Remover registro
+                      </button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
       }
-    </article>
+      @if (history.total > size) {
+        <nav class="pagination" aria-label="Páginas do histórico">
+          <button class="button button--compact" type="button" [disabled]="busy() || page() === 0" (click)="load(page() - 1)"><youfy-icon name="chevron-left" /> Anterior</button>
+          <span class="muted small">Página {{ page() + 1 }} · {{ history.total }} registros</span>
+          <button class="button button--compact" type="button" [disabled]="busy() || (page() + 1) * size >= history.total" (click)="load(page() + 1)">Próxima <youfy-icon name="chevron-right" /></button>
+        </nav>
+      }
+    </section>
   }
-  @if (history.total > size) {
-    <nav aria-label="Páginas do histórico">
-      <button type="button" [disabled]="busy() || page() === 0" (click)="load(page() - 1)">Anterior</button>
-      <span>Página {{ page() + 1 }} · {{ history.total }} registros</span>
-      <button type="button" [disabled]="busy() || (page() + 1) * size >= history.total" (click)="load(page() + 1)">Próxima</button>
-    </nav>
-  }
-}
+</div>
