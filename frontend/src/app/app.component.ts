@@ -5,11 +5,12 @@ import { QueueStore } from './queue/queue-store';
 import { ExportState } from './queue/export-state';
 import { ImportState } from './import/import-state';
 import { SettingsClient } from './settings/settings-client';
+import { Icon } from './ui/icon';
 
 @Component({
   selector: 'youfy-root',
   standalone: true,
-  imports: [RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, Icon],
   templateUrl: './app.component.html',
 })
 export class AppComponent {

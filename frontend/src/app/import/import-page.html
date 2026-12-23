@@ -1,32 +1,74 @@
-<h2>Importação</h2>
-<form (submit)="$event.preventDefault(); state.submit(urls.value)">
-  <label for="urls">URLs do YouTube, uma por linha</label>
-  <div><textarea #urls id="urls" name="urls" rows="6" cols="54"></textarea></div>
-  <button type="submit" [disabled]="state.busy()">Importar</button>
-</form>
-@if (state.busy()) { <p role="status">Carregando prévia…</p> }
-@if (state.error()) { <p role="alert">{{ state.error() }}</p> }
-@if (!state.items().length && !state.busy() && !state.error()) { <p>Nenhum vídeo importado.</p> }
-@if (state.items().length) {
-  <p aria-live="polite">{{ selected().size }} selecionado(s)</p>
-  <ul>
-    @for (item of state.items(); track item.id) {
-      <li>
-        @if (state.images()[item.id]; as image) { <img [src]="image" alt="" width="120" loading="lazy"> }
-        <label>
-          <input type="checkbox" [disabled]="!!item.issue" [checked]="selected().has(item.id)"
-                 (change)="toggle(item, $any($event.target).checked)">
-          {{ item.title || item.url || 'Importação' }}
-        </label>
-        @if (item.channel) { <span> · {{ item.channel }}</span> }
-        @if (item.durationMs != null) { <span> · {{ item.durationMs / 1000 }} s</span> }
-        @if (item.playlistId) { <span> · Playlist {{ item.playlistId }}</span> }
-        @if (item.issue) { <span> · {{ state.label(item.issue) }}</span> }
-        @if (item.previouslyConverted && !item.issue) { <span> · Já convertido anteriormente</span> }
-      </li>
-    }
-  </ul>
-}
-@if (state.conversionSelection().length) {
-  <youfy-conversion-preview [selection]="state.conversionSelection()" />
-}
+<header class="page-heading">
+  <div><h2>Importação</h2><p class="muted">Adicione vídeos e playlists do YouTube para converter em MP3.</p></div>
+</header>
+
+<div class="import-layout">
+  <div class="flow">
+    <form class="panel panel--pad" (submit)="$event.preventDefault(); state.submit(urls.value)">
+      <div class="panel-header">
+        <div class="section-title"><span class="icon-tile"><youfy-icon name="link-2" /></span><h3>Adicionar URLs</h3></div>
+      </div>
+      <div class="field">
+        <label class="field-label" for="urls">URLs do YouTube, uma por linha</label>
+        <textarea #urls id="urls" class="control url-input" name="urls" rows="4" spellcheck="false" placeholder="https://www.youtube.com/watch?v=…"></textarea>
+      </div>
+      <div class="form-actions">
+        <button class="button button--primary" type="submit" [disabled]="state.busy()"><youfy-icon name="upload" /> Importar</button>
+      </div>
+    </form>
+
+    @if (state.busy()) { <p class="feedback" role="status">Carregando prévia…</p> }
+    @if (state.error()) { <p class="feedback feedback--error" role="alert">{{ state.error() }}</p> }
+    <section class="panel imported" aria-labelledby="imported-title">
+      <div class="panel-header imported__header">
+        <div class="section-title"><youfy-icon name="list-video" /><h3 id="imported-title">Conteúdos importados</h3></div>
+        @if (state.items().length) { <span class="badge tabular" aria-live="polite">{{ selected().size }} selecionado(s)</span> }
+      </div>
+      @if (!state.items().length && !state.busy() && !state.error()) {
+        <div class="empty-state">
+          <span class="icon-tile icon-tile--muted"><youfy-icon name="film" /></span>
+          <h3>Nenhum vídeo importado</h3>
+          <p>Cole uma URL acima para visualizar os vídeos antes de converter.</p>
+        </div>
+      }
+      @if (state.items().length) {
+        <ul class="import-list">
+          @for (item of state.items(); track item.id) {
+            <li>
+              <label class="import-item">
+                <input type="checkbox" [disabled]="!!item.issue" [checked]="selected().has(item.id)"
+                       (change)="toggle(item, $any($event.target).checked)">
+                <span class="thumbnail">
+                  @if (state.images()[item.id]; as picture) { <img [src]="picture" alt="" loading="lazy"> }
+                  @else { <youfy-icon name="film" /> }
+                </span>
+                <span class="import-item__copy">
+                  <strong>{{ item.title || item.url || 'Importação' }}</strong>
+                  @if (item.channel || item.playlistId) {
+                    <span class="muted small">{{ item.channel }}{{ item.channel && item.playlistId ? ' · ' : '' }}{{ item.playlistId ? 'Playlist ' + item.playlistId : '' }}</span>
+                  }
+                  @if (item.issue) { <span class="import-item__issue small">{{ state.label(item.issue) }}</span> }
+                  @if (item.previouslyConverted && !item.issue) { <span class="muted small">Já convertido anteriormente</span> }
+                </span>
+                @if (item.durationMs != null) { <span class="import-item__duration tabular muted small">{{ item.durationMs / 1000 }} s</span> }
+              </label>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  </div>
+
+  @if (state.conversionSelection().length) {
+    <youfy-conversion-preview [selection]="state.conversionSelection()" />
+  } @else {
+    <section class="panel panel--pad conversion-empty" aria-labelledby="conversion-heading">
+      <div class="panel-header"><div class="section-title"><span class="icon-tile"><youfy-icon name="sliders-horizontal" /></span><h3 id="conversion-heading">Conversão</h3></div></div>
+      <div class="empty-state empty-state--inset">
+        <span class="icon-tile icon-tile--muted"><youfy-icon name="music-2" /></span>
+        <h3>Nenhum vídeo selecionado</h3>
+        <p>Selecione um vídeo para configurar o áudio, os metadados e a capa.</p>
+      </div>
+    </section>
+  }
+</div>

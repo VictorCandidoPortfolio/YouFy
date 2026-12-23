@@ -3,44 +3,12 @@ import { QueueStore } from './queue-store';
 import type { Status, Task } from './queue-state';
 import type { ExportSelection } from '../desktop-connection';
 import { ExportState } from './export-state';
+import { Icon } from '../ui/icon';
 
 @Component({
   standalone: true,
-  template: `
-    <h2>Fila</h2>
-    @if (!queue.connected()) { <p role="status">Aguardando conexão com a fila.</p> }
-    @if (error()) { <p role="alert">{{ error() }}</p> }
-    @if (exports.error()) { <p role="alert">{{ exports.error() }}</p> }
-    @if (exporting()) { <p role="status">Exportação em andamento…</p> }
-    @if (saved()) { <p role="status">Exportação salva.</p> }
-    @if (queue.snapshot()?.tasks; as tasks) {
-      @if (!tasks.length) { <p>Nenhuma tarefa na fila.</p> }
-      @if (tasks.some(hasFile)) {
-        <button type="button" [disabled]="!selected().size || exporting()" (click)="save({fileIds: selectedIds()})">Exportar ZIP</button>
-      }
-      <ul>
-        @for (task of tasks; track task.id) {
-          <li>
-            <strong>{{ task.title || task.sourceUrl }}</strong>
-            <span> · {{ labels[task.status] }} {{ task.progress ?? 0 }}%</span>
-            @if (task.cancelRequested && task.status === 'PROCESSING') { <span> · Cancelando…</span> }
-            @if (task.errorMessage) { <p>{{ task.errorMessage }}</p> }
-            @if (task.fileId; as fileId) {
-              <button type="button" [disabled]="exporting()" (click)="save({fileId})">Salvar MP3</button>
-              <label><input type="checkbox" [checked]="selected().has(fileId)" [disabled]="exporting()"
-                            (change)="select(fileId, $any($event.target).checked)"> Incluir no ZIP</label>
-            }
-            @if ((task.status === 'PENDING' || task.status === 'PROCESSING') && !task.cancelRequested) {
-              <button type="button" [disabled]="!queue.connected() || busy()" (click)="action(task, 'cancel')">Cancelar</button>
-            }
-            @if (task.status === 'FAILED' && !retried(tasks, task.id)) {
-              <button type="button" [disabled]="!queue.connected() || busy()" (click)="action(task, 'retry')">Tentar novamente</button>
-            }
-          </li>
-        }
-      </ul>
-    }
-  `,
+  imports: [Icon],
+  templateUrl: './queue-page.html',
 })
 export class QueuePage {
   protected readonly queue = inject(QueueStore);

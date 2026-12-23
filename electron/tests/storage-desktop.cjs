@@ -73,7 +73,7 @@ app.on('browser-window-created', (_event, window) => {
           form.querySelector('select[name=status]').value = 'COMPLETED';
           form.querySelector('button[type=submit]').click();
         })()`);
-        await poll(() => run("document.querySelectorAll('article').length === 1 && document.body.textContent.includes('Arquivo disponível')"), Boolean);
+        await poll(() => run("document.querySelectorAll('[data-history-entry]').length === 1 && document.body.textContent.includes('Arquivo disponível')"), Boolean);
         const button = label => run(`[...document.querySelectorAll('button')].find(button => button.textContent.trim() === ${JSON.stringify(label)})?.click()`);
         await button('Remover registro');
         await button('Confirmar remoção');

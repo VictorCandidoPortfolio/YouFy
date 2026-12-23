@@ -7,12 +7,14 @@ import { chooseDestination, exportSelection, saveExport } from './storage';
 import { readCover } from './cover';
 
 const url = 'app://youfy';
+const windowsAppId = 'io.youfy.desktop'; // Matches appId in electron-builder.cjs.
 const routes = new Set(['/', '/importacao', '/fila', '/historico', '/configuracoes']);
 const contentTypes: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml',
+  '.png': 'image/png',
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
 };
@@ -35,6 +37,7 @@ protocol.registerSchemesAsPrivileged([{
 
 const profile = app.commandLine.getSwitchValue('user-data-dir');
 if (profile && isAbsolute(profile)) app.setPath('userData', profile);
+if (process.platform === 'win32') app.setAppUserModelId(windowsAppId);
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -56,6 +59,9 @@ if (!app.requestSingleInstanceLock()) {
 
 async function start(): Promise<void> {
   const project = resolve(__dirname, '..', '..', '..');
+  const windowsIcon = process.platform === 'win32'
+    ? join(app.isPackaged ? process.resourcesPath : join(project, 'electron'), 'assets', 'youfy.ico')
+    : undefined;
   const development = !app.isPackaged && process.env['YOUFY_DEVELOPMENT'] === '1';
   const rendererRoot = await realpath(app.isPackaged
     ? join(app.getAppPath(), 'renderer')
@@ -63,7 +69,7 @@ async function start(): Promise<void> {
   const java = app.isPackaged ? join(process.resourcesPath, 'java', 'bin', 'java.exe')
     : process.env['YOUFY_JAVA'] ?? join(process.env['JAVA_HOME'] ?? '', 'bin', 'java.exe');
   const jar = app.isPackaged ? join(process.resourcesPath, 'backend', 'youfy-backend.jar')
-    : join(project, 'backend', 'target', 'youfy-backend-0.1.0-SNAPSHOT.jar');
+    : join(project, 'backend', 'target', 'youfy-backend-0.1.2.jar');
   if (development) {
     app.setName('YouFy Development');
   }
@@ -153,6 +159,7 @@ async function start(): Promise<void> {
     return saveExport(backend, selection, result.filePath);
   });
   const mainWindow = new BrowserWindow({
+    icon: windowsIcon,
     show: false,
     width: 1024,
     height: 720,
@@ -163,6 +170,9 @@ async function start(): Promise<void> {
       nodeIntegration: false,
     },
   });
+  if (windowsIcon) {
+    mainWindow.setAppDetails({ appId: windowsAppId, appIconPath: windowsIcon });
+  }
   window = mainWindow;
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   mainWindow.webContents.on('will-navigate', (event) => event.preventDefault());

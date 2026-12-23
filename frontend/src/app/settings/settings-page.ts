@@ -2,9 +2,11 @@ import { Component, inject, signal } from '@angular/core';
 import { rates } from '../conversion/conversion-form';
 import { Destination } from '../storage/destination';
 import { SettingsClient } from './settings-client';
+import { Icon } from '../ui/icon';
 
 @Component({
   standalone: true,
+  imports: [Icon],
   providers: [Destination],
   templateUrl: './settings-page.html',
 })

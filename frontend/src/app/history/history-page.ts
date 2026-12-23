@@ -1,4 +1,5 @@
 import { DatePipe } from '@angular/common';
+import { Icon } from '../ui/icon';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import type { Metadata } from '../metadata/metadata';
 
@@ -23,7 +24,7 @@ interface HistoryPageResult { items: HistoryEntry[]; total: number; }
 
 @Component({
   standalone: true,
-  imports: [DatePipe],
+  imports: [DatePipe, Icon],
   templateUrl: './history-page.html',
 })
 export class HistoryPage {

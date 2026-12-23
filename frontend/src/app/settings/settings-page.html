@@ -1,27 +1,48 @@
-<h2>Configurações</h2>
-@if (error()) { <p role="alert">{{ error() }}</p> }
-@if (busy()) { <p role="status">{{ ready() ? 'Salvando preferências…' : 'Carregando preferências…' }}</p> }
-@if (saved()) { <p role="status">Preferências salvas.</p> }
-@if (ready()) {
-  <form (submit)="$event.preventDefault(); save()">
-    <fieldset [disabled]="busy()">
-      <legend>Padrões para novas conversões</legend>
-      <label>Qualidade padrão
-        <select name="quality" [value]="quality()" (change)="quality.set(+$any($event.target).value); saved.set(false)">
-          @for (rate of rates; track rate) { <option [value]="rate" [selected]="quality() === rate">{{ rate }} kb/s</option> }
-        </select>
-      </label>
-      <label>Máximo de conversões simultâneas
-        <input name="maxConcurrent" inputmode="numeric" [value]="concurrency()"
-               (input)="concurrency.set($any($event.target).value); saved.set(false)" aria-describedby="concurrency-help">
-      </label>
-      <p id="concurrency-help">De 1 a 4. Reduzir o limite deixa as tarefas ativas terminarem.</p>
-      <p>Pasta padrão: {{ destination.state().selection?.displayPath ?? settings.current()?.destinationDisplayPath ?? 'Escolha uma pasta' }}</p>
-      <button type="button" [disabled]="destination.busy()" (click)="saved.set(false); destination.choose()">Escolher pasta padrão</button>
-      @if (destination.state().rejection; as rejected) { <p role="alert">{{ rejected.message }}</p> }
-      <button type="submit" [disabled]="destination.busy()">Salvar preferências</button>
-    </fieldset>
-  </form>
-} @else if (!busy()) {
-  <button type="button" (click)="load()">Tentar novamente</button>
-}
+<header class="page-heading">
+  <div><h2>Configurações</h2><p class="muted">Ajuste os padrões usados pelas novas conversões.</p></div>
+</header>
+<div class="settings-layout flow">
+  @if (error()) { <p class="feedback feedback--error" role="alert">{{ error() }}</p> }
+  @if (busy()) { <p class="feedback" role="status">{{ ready() ? 'Salvando preferências…' : 'Carregando preferências…' }}</p> }
+  @if (saved()) { <p class="feedback feedback--success" role="status"><youfy-icon name="check" /> Preferências salvas.</p> }
+  @if (ready()) {
+    <form (submit)="$event.preventDefault(); save()">
+      <fieldset class="settings-form flow" [disabled]="busy()">
+        <legend class="visually-hidden">Padrões para novas conversões</legend>
+        <section class="panel panel--pad settings-section">
+          <div class="section-title"><span class="icon-tile"><youfy-icon name="music-2" /></span><h3>Áudio</h3></div>
+          <label class="field"><span>Qualidade padrão</span>
+            <select name="quality" [value]="quality()" (change)="quality.set(+$any($event.target).value); saved.set(false)">
+              @for (rate of rates; track rate) { <option [value]="rate" [selected]="quality() === rate">{{ rate }} kb/s</option> }
+            </select>
+          </label>
+        </section>
+        <section class="panel panel--pad settings-section">
+          <div class="section-title"><span class="icon-tile"><youfy-icon name="folder-open" /></span><h3>Armazenamento</h3></div>
+          <div class="field">
+            <span>Pasta padrão</span>
+            <p class="control wrap-text">{{ destination.state().selection?.displayPath ?? settings.current()?.destinationDisplayPath ?? 'Escolha uma pasta' }}</p>
+            <div class="actions">
+              <button class="button" type="button" [disabled]="destination.busy()" (click)="saved.set(false); destination.choose()"><youfy-icon name="folder-open" /> Escolher pasta padrão</button>
+            </div>
+            @if (destination.state().rejection; as rejected) { <p class="feedback feedback--error" role="alert">{{ rejected.message }}</p> }
+          </div>
+        </section>
+        <section class="panel panel--pad settings-section">
+          <div class="section-title"><span class="icon-tile"><youfy-icon name="list-music" /></span><h3>Processamento</h3></div>
+          <div class="field">
+            <label class="field-label" for="concurrency">Máximo de conversões simultâneas</label>
+            <input class="control settings-limit" id="concurrency" name="maxConcurrent" inputmode="numeric" [value]="concurrency()"
+                   (input)="concurrency.set($any($event.target).value); saved.set(false)" aria-describedby="concurrency-help">
+            <p id="concurrency-help" class="muted small">De 1 a 4. Reduzir o limite deixa as tarefas ativas terminarem.</p>
+          </div>
+        </section>
+        <div class="settings-actions">
+          <button class="button button--primary" type="submit" [disabled]="destination.busy()"><youfy-icon name="check" /> Salvar preferências</button>
+        </div>
+      </fieldset>
+    </form>
+  } @else if (!busy()) {
+    <button class="button" type="button" (click)="load()"><youfy-icon name="rotate-ccw" /> Tentar novamente</button>
+  }
+</div>

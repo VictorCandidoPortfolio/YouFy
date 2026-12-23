@@ -1,76 +1,102 @@
-<section aria-label="Prévia de conversão">
-  <h3>Prévia de conversão</h3>
-  <button type="button" [disabled]="destination.busy() || sending()" (click)="destination.choose()">Escolher pasta de destino</button>
-  @if (destination.state().selection; as selected) {
-    <p>{{ selected.displayPath }}</p>
-    @if (settings.current()?.destinationDisplayPath) {
-      <button type="button" [disabled]="destination.busy() || sending()" (click)="destination.reset()">Usar pasta padrão</button>
-    }
-  }
-  @else if (settings.current()?.destinationDisplayPath; as folder) { <p>Pasta padrão: {{ folder }}</p> }
-  @if (destination.state().rejection; as rejected) { <p role="alert">{{ rejected.message }}</p> }
+<section class="panel panel--pad conversion-editor flow" aria-label="Prévia de conversão">
+  <div class="panel-header"><div class="section-title">
+    <span class="icon-tile"><youfy-icon name="sliders-horizontal" /></span><h3>Conversão</h3>
+  </div></div>
+  <div class="destination-box">
+    <div class="section-title"><youfy-icon name="folder-open" /><strong>Pasta de destino</strong></div>
+    @if (destination.state().selection; as selected) { <p class="muted small wrap-text">{{ selected.displayPath }}</p> }
+    @else if (settings.current()?.destinationDisplayPath; as folder) { <p class="muted small wrap-text">{{ folder }}</p> }
+    <div class="actions">
+      <button class="button button--compact" type="button" [disabled]="destination.busy() || sending()" (click)="destination.choose()">Escolher pasta de destino</button>
+      @if (destination.state().selection && settings.current()?.destinationDisplayPath) {
+        <button class="button button--compact button--ghost" type="button" [disabled]="destination.busy() || sending()" (click)="destination.reset()">Usar pasta padrão</button>
+      }
+    </div>
+    @if (destination.state().rejection; as rejected) { <p class="feedback feedback--error" role="alert">{{ rejected.message }}</p> }
+  </div>
+
   @for (item of selection(); track item.id) {
-    <fieldset>
-      <legend>{{ item.title || item.url }}</legend>
-      <label>Taxa de bits
-        <select [value]="quality(item.id)" (change)="update(item.id, {quality: +$any($event.target).value})">
-          @for (rate of rates; track rate) {
-            <option [value]="rate" [selected]="quality(item.id) === rate">{{ rate }} kb/s</option>
-          }
-        </select>
-      </label>
-      <label>Início (s)
-        <input type="number" min="0" step="0.001" [value]="draft(item.id).start"
-               (input)="update(item.id, {start: $any($event.target).value})">
-      </label>
-      <label>Fim (s)
-        <input type="number" min="0" step="0.001" [value]="draft(item.id).end"
-               (input)="update(item.id, {end: $any($event.target).value})">
-      </label>
-      <label>Nome do arquivo
-        <input maxlength="240" [value]="draft(item.id).fileName" (input)="update(item.id, {fileName: $any($event.target).value})">
-      </label>
-      <label><input type="checkbox" [checked]="draft(item.id).organize"
-                    (change)="update(item.id, {organize: $any($event.target).checked})"> Organizar por artista e álbum</label>
-      @for (field of metadataFields; track field.key) {
-        <label>{{ field.label }}
-          <input [attr.inputmode]="field.key === 'year' || field.key === 'trackNumber' ? 'numeric' : null"
-                 maxlength="2048" [value]="fields(item)[field.key]"
-                 (input)="editField(item, field.key, $any($event.target).value)">
-        </label>
-      }
-      <div aria-label="Capa">
-        @if (item.thumbnailAvailable) {
-          <button type="button" [disabled]="preparingCover() || sending()" (click)="chooseCover(item, 'original')">Usar imagem original</button>
-        }
-        <button type="button" [disabled]="preparingCover() || sending()" (click)="chooseCover(item, 'local')">Escolher capa local</button>
-        @if (covers()[item.id]; as cover) {
-          <span>{{ cover.name }}</span>
-          <button type="button" [disabled]="preparingCover() || sending()" (click)="clearCover(item.id)">Remover capa</button>
-        }
-        @if (coverError()[item.id]; as message) { <p role="alert">{{ message }}</p> }
+    <details class="editor-group" [open]="$first">
+      <summary><strong>{{ item.title || item.url }}</strong><youfy-icon class="disclosure" name="chevron-down" /></summary>
+      <div class="editor-group__body">
+        <div class="editor-fields">
+          <label class="field editor-fields__full"><span>Taxa de bits</span>
+            <select [value]="quality(item.id)" (change)="update(item.id, {quality: +$any($event.target).value})">
+              @for (rate of rates; track rate) {
+                <option [value]="rate" [selected]="quality(item.id) === rate">{{ rate }} kb/s</option>
+              }
+            </select>
+          </label>
+          <label class="field"><span>Início (s)</span>
+            <input type="number" min="0" step="0.001" [value]="draft(item.id).start" (input)="update(item.id, {start: $any($event.target).value})">
+          </label>
+          <label class="field"><span>Fim (s)</span>
+            <input type="number" min="0" step="0.001" [value]="draft(item.id).end" (input)="update(item.id, {end: $any($event.target).value})">
+          </label>
+          <p class="muted small editor-fields__full">Deixe início e fim vazios para usar o áudio integral.</p>
+          <label class="field editor-fields__full"><span>Nome do arquivo</span>
+            <input maxlength="240" [value]="draft(item.id).fileName" (input)="update(item.id, {fileName: $any($event.target).value})">
+          </label>
+          <label class="check editor-fields__full"><input type="checkbox" [checked]="draft(item.id).organize"
+                        (change)="update(item.id, {organize: $any($event.target).checked})"> Organizar por artista e álbum</label>
+        </div>
+        <details class="sub-editor">
+          <summary><span>Metadados e capa</span><youfy-icon class="disclosure" name="chevron-down" /></summary>
+          <div class="editor-fields sub-editor__body">
+            @for (field of metadataFields; track field.key) {
+              <label class="field" [class.editor-fields__full]="field.key === 'title' || field.key === 'artist'"><span>{{ field.label }}</span>
+                <input [attr.inputmode]="field.key === 'year' || field.key === 'trackNumber' ? 'numeric' : null"
+                       maxlength="2048" [value]="fields(item)[field.key]"
+                       (input)="editField(item, field.key, $any($event.target).value)">
+              </label>
+            }
+            <div class="cover-editor editor-fields__full" aria-label="Capa">
+              <div class="section-title"><youfy-icon name="image" /><strong>Capa</strong></div>
+              <div class="actions">
+                @if (item.thumbnailAvailable) {
+                  <button class="button button--compact" type="button" [disabled]="preparingCover() || sending()"
+                          (click)="chooseCover(item, 'original')">Usar imagem original</button>
+                }
+                <button class="button button--compact" type="button" [disabled]="preparingCover() || sending()"
+                        (click)="chooseCover(item, 'local')">Escolher capa local</button>
+              </div>
+              @if (covers()[item.id]; as cover) {
+                <div class="actions"><span class="muted small wrap-text">{{ cover.name }}</span>
+                  <button class="button button--compact button--ghost button--danger" type="button" [disabled]="preparingCover() || sending()"
+                          (click)="clearCover(item.id)">Remover capa</button>
+                </div>
+              }
+              @if (coverError()[item.id]; as message) { <p class="feedback feedback--error" role="alert">{{ message }}</p> }
+            </div>
+          </div>
+        </details>
       </div>
-    </fieldset>
+    </details>
   }
-  <p>Deixe início e fim vazios para usar o áudio integral.</p>
-  <button type="button" [disabled]="busy() || preparingCover()" (click)="preview()">Validar prévia</button>
-  @if (busy()) { <p role="status">Validando configuração…</p> }
-  @if (error()) { <p role="alert">{{ error() }}</p> }
+  @if (busy()) { <p class="feedback" role="status">Validando configuração…</p> }
+  @if (error()) { <p class="feedback feedback--error" role="alert">{{ error() }}</p> }
   @if (current(); as result) {
-    @for (item of result.items; track item.importItemId) {
-      <p><strong>{{ title(item.importItemId) }}</strong></p>
-      @for (problem of item.errors; track problem) { <p role="alert">{{ label(problem) }}</p> }
-      @for (warning of item.warnings; track warning) { <p>{{ label(warning) }}</p> }
-      @if (!item.errors.length && item.warnings.length) {
-        <label><input type="checkbox" (change)="acknowledge(item.importItemId, $any($event.target).checked)">
-          Manter a qualidade escolhida
-        </label>
+    <div class="validation-list">
+      @for (item of result.items; track item.importItemId) {
+        <div class="destination-box">
+          <strong class="wrap-text">{{ title(item.importItemId) }}</strong>
+          @for (problem of item.errors; track problem) { <p class="feedback feedback--error" role="alert">{{ label(problem) }}</p> }
+          @for (warning of item.warnings; track warning) { <p class="muted small">{{ label(warning) }}</p> }
+          @if (!item.errors.length && item.warnings.length) {
+            <label class="check"><input type="checkbox" (change)="acknowledge(item.importItemId, $any($event.target).checked)"> Manter a qualidade escolhida</label>
+          }
+        </div>
       }
-    }
-    <div><button type="button" (click)="confirm()">Confirmar prévia</button></div>
-    @if (confirmed()) {
-      <button type="button" [disabled]="sending() || preparingCover()" (click)="send()">Enviar à fila</button>
-    }
+    </div>
   }
-  @if (submissionFeedback()) { <p role="status">{{ submissionFeedback() }}</p> }
+  <div class="conversion-actions actions">
+    <button class="button" [class.button--primary]="!current()" type="button" [disabled]="busy() || preparingCover()" (click)="preview()">Validar prévia</button>
+    @if (current() && !confirmed()) {
+      <button class="button button--primary" type="button" (click)="confirm()">Confirmar prévia</button>
+    }
+    @if (current() && confirmed()) {
+      <button class="button button--primary" type="button" [disabled]="sending() || preparingCover()" (click)="send()">Enviar à fila <youfy-icon name="arrow-right" /></button>
+    }
+  </div>
+  @if (submissionFeedback()) { <p class="feedback feedback--success" role="status">{{ submissionFeedback() }}</p> }
 </section>
