@@ -169,3 +169,7 @@ o mesmo identificador de aplicativo. A desinstalação padrão preserva a área
 de dados do usuário e os arquivos de áudio. Consulte o inventário de
 componentes e a situação da validação antes de distribuir o pacote.
 [Avisos de terceiros](electron/THIRD-PARTY.md) · [Guia de validação](specs/001-convert-organize-audio/quickstart.md)
+
+## Download
+
+[Baixar YouFy para Windows] [https://github.com/VictorCandidoPortfolio/YouFy/releases]
