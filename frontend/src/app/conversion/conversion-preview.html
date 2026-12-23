@@ -1,15 +1,21 @@
 <section aria-label="Prévia de conversão">
   <h3>Prévia de conversão</h3>
   <button type="button" [disabled]="destination.busy() || sending()" (click)="destination.choose()">Escolher pasta de destino</button>
-  @if (destination.state().selection; as selected) { <p>{{ selected.displayPath }}</p> }
+  @if (destination.state().selection; as selected) {
+    <p>{{ selected.displayPath }}</p>
+    @if (settings.current()?.destinationDisplayPath) {
+      <button type="button" [disabled]="destination.busy() || sending()" (click)="destination.reset()">Usar pasta padrão</button>
+    }
+  }
+  @else if (settings.current()?.destinationDisplayPath; as folder) { <p>Pasta padrão: {{ folder }}</p> }
   @if (destination.state().rejection; as rejected) { <p role="alert">{{ rejected.message }}</p> }
   @for (item of selection(); track item.id) {
     <fieldset>
       <legend>{{ item.title || item.url }}</legend>
       <label>Taxa de bits
-        <select [value]="draft(item.id).quality" (change)="update(item.id, {quality: +$any($event.target).value})">
+        <select [value]="quality(item.id)" (change)="update(item.id, {quality: +$any($event.target).value})">
           @for (rate of rates; track rate) {
-            <option [value]="rate" [selected]="draft(item.id).quality === rate">{{ rate }} kb/s</option>
+            <option [value]="rate" [selected]="quality(item.id) === rate">{{ rate }} kb/s</option>
           }
         </select>
       </label>

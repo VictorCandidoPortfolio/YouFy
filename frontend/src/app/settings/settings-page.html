@@ -1,0 +1,27 @@
+<h2>Configurações</h2>
+@if (error()) { <p role="alert">{{ error() }}</p> }
+@if (busy()) { <p role="status">{{ ready() ? 'Salvando preferências…' : 'Carregando preferências…' }}</p> }
+@if (saved()) { <p role="status">Preferências salvas.</p> }
+@if (ready()) {
+  <form (submit)="$event.preventDefault(); save()">
+    <fieldset [disabled]="busy()">
+      <legend>Padrões para novas conversões</legend>
+      <label>Qualidade padrão
+        <select name="quality" [value]="quality()" (change)="quality.set(+$any($event.target).value); saved.set(false)">
+          @for (rate of rates; track rate) { <option [value]="rate" [selected]="quality() === rate">{{ rate }} kb/s</option> }
+        </select>
+      </label>
+      <label>Máximo de conversões simultâneas
+        <input name="maxConcurrent" inputmode="numeric" [value]="concurrency()"
+               (input)="concurrency.set($any($event.target).value); saved.set(false)" aria-describedby="concurrency-help">
+      </label>
+      <p id="concurrency-help">De 1 a 4. Reduzir o limite deixa as tarefas ativas terminarem.</p>
+      <p>Pasta padrão: {{ destination.state().selection?.displayPath ?? settings.current()?.destinationDisplayPath ?? 'Escolha uma pasta' }}</p>
+      <button type="button" [disabled]="destination.busy()" (click)="saved.set(false); destination.choose()">Escolher pasta padrão</button>
+      @if (destination.state().rejection; as rejected) { <p role="alert">{{ rejected.message }}</p> }
+      <button type="submit" [disabled]="destination.busy()">Salvar preferências</button>
+    </fieldset>
+  </form>
+} @else if (!busy()) {
+  <button type="button" (click)="load()">Tentar novamente</button>
+}

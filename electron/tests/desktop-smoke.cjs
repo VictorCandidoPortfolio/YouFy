@@ -10,6 +10,9 @@ const data = mkdtempSync(join(local, 'desktop-smoke-'));
 process.env.YOUFY_DATA_DIR = data;
 process.env.YOUFY_DEVELOPMENT = '1';
 app.setPath('userData', data);
+const music = join(data, 'music');
+mkdirSync(music, { recursive: true });
+app.setPath('music', music);
 
 let baseUrl;
 let result = 1;

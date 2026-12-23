@@ -8,10 +8,13 @@ const { app, dialog } = require('electron');
 const root = resolve(process.env.YOUFY_STORAGE_FIXTURE);
 const output = join(root, 'output');
 const data = join(root, 'data');
+const music = join(root, 'music');
 mkdirSync(output, { recursive: true });
+mkdirSync(music, { recursive: true });
 process.env.YOUFY_DATA_DIR = data;
 process.env.YOUFY_DEVELOPMENT = '1';
 app.setPath('userData', data);
+app.setPath('music', music);
 const spawn = childProcess.spawn;
 childProcess.spawn = (command, args, options) => spawn(command, args, { ...options, env: { ...options.env, YOUFY_MEDIA_DIR: root } });
 
@@ -47,6 +50,11 @@ app.on('browser-window-created', (_event, window) => {
       assert.equal(connection.status, 'ready', connection.message);
       assert.equal(await run('typeof window.require'), 'undefined');
       if (process.env.YOUFY_STORAGE_REOPEN === '1') {
+        const [settingsStatus, preferences] = await request('GET', '/settings');
+        assert.equal(settingsStatus, 200);
+        assert.deepEqual(preferences, { quality: 256, maxConcurrent: 3, destinationDisplayPath: output });
+        await run("document.querySelector('a[href=\"/configuracoes\"]').click()");
+        await poll(() => run("document.querySelector('select[name=quality]')?.value === '256' && document.querySelector('input[name=maxConcurrent]')?.value === '3'"), Boolean);
         const [, snapshot] = await request('GET', '/tasks');
         assert.equal(snapshot.tasks.filter(task => task.status === 'COMPLETED' && task.fileId).length, 3);
         assert.equal(snapshot.tasks.filter(task => task.status === 'CANCELLED').length, 1);
@@ -79,6 +87,10 @@ app.on('browser-window-created', (_event, window) => {
       await assert.rejects(run("window.youfy.saveExport({fileId:'../../outside'})"));
       const destination = await run('window.youfy.chooseDestination()');
       assert.equal(destination.status, 'selected', JSON.stringify(destination));
+      const [, initialPrefs] = await request('GET', '/settings');
+      assert.equal(initialPrefs.destinationDisplayPath, join(music, 'YouFy'));
+      const [saved] = await request('PUT', '/settings', { quality: 256, maxConcurrent: 3, destinationGrantId: destination.grantId });
+      assert.equal(saved, 200);
       cancelDialog = true;
       assert.deepEqual(await run('window.youfy.chooseDestination()'), { status: 'cancelled' });
       const urls = ['aaaaaaaaaaa', 'bbbbbbbbbbb', 'ccccccccccc', 'slowfixture'].map(id => 'https://www.youtube.com/watch?v=' + id);
@@ -88,6 +100,8 @@ app.on('browser-window-created', (_event, window) => {
       const items = imported.items.map((item, index) => ({ importItemId: item.id, destinationGrantId: destination.grantId,
         quality: 128, qualityWarningAcknowledged: true, fileName: 'track-' + index,
         organizeByArtistAlbum: index === 0, metadata: item.suggestedMetadata }));
+      delete items[1].quality;
+      delete items[1].destinationGrantId;
       assert.deepEqual(await run('window.youfy.chooseCover()'), { cancelled: true });
       cancelDialog = false;
       const [coverStatus, cover] = await run(`(async () => {
@@ -125,6 +139,10 @@ app.on('browser-window-created', (_event, window) => {
       const files = await Promise.all(batch.map(entry => poll(task(entry.id), value => value?.status === 'COMPLETED')));
       const [slow] = await submit([items[3]]);
       await poll(task(slow.id), value => value?.status === 'PROCESSING');
+      await run("document.querySelector('a[href=\"/configuracoes\"]').click()");
+      await poll(() => run("document.querySelector('input[name=maxConcurrent]')?.value === '3'"), Boolean);
+      await run("document.querySelector('a[href=\"/fila\"]').click()");
+      await poll(() => run("document.body.textContent.includes('Processando')"), Boolean);
       await request('POST', '/tasks/' + slow.id + '/cancel');
       await poll(task(slow.id), value => value?.status === 'CANCELLED');
       assert.ok(!existsSync(join(output, 'track-3.mp3')));

@@ -108,11 +108,11 @@ description: "Tarefas incrementais de implementação do YouFy"
 
 **Checkpoint e teste independente** — Salvar os três ajustes, reiniciar e comprovar persistência, rejeição de limite inválido e navegação com fila ativa.
 
-- [ ] T053 [P] [US7] Testar contrato /settings, reinício, limites e preservação dos parâmetros de tentativas existentes em `backend/src/test/`. **Dependências** — T042.
-- [ ] T054 [P] [US7] Testar formulário, feedback e navegação com fila ativa em `frontend/src/app/settings/`. **Dependências** — T042.
-- [ ] T055 [US7] Persistir registro único com validação e expor API das preferências em `backend/src/main/resources/db/migration/` e `backend/src/main/java/` no pacote settings. Aplicar as definições de `Preferências.Linha única`, `Preferências.qualidade padrão`, `Preferências.pasta padrão`, `Preferências.máximo simultâneo` em [data-model.md](./data-model.md#entidades-e-relações). **Dependências** — T041, T053.
-- [ ] T056 [US7] Aplicar padrões aos novos pedidos e conectar o limite ao despachante em `backend/src/main/java/` nos pacotes settings, conversion e queue. **Dependências** — T030, T038, T055.
-- [ ] T057 [US7] Conectar formulário ao diálogo de pasta e completar tema escuro, foco de teclado e feedback em `frontend/src/app/settings/` e `frontend/src/styles.scss`. **Dependências** — T054, T056.
+- [X] T053 [P] [US7] Testar contrato /settings, reinício, limites e preservação dos parâmetros de tentativas existentes em `backend/src/test/`. **Dependências** — T042.
+- [X] T054 [P] [US7] Testar formulário, feedback e navegação com fila ativa em `frontend/src/app/settings/`. **Dependências** — T042.
+- [X] T055 [US7] Persistir registro único com validação e expor API das preferências em `backend/src/main/resources/db/migration/` e `backend/src/main/java/` no pacote settings. Aplicar as definições de `Preferências.Linha única`, `Preferências.qualidade padrão`, `Preferências.pasta padrão`, `Preferências.máximo simultâneo` em [data-model.md](./data-model.md#entidades-e-relações). **Dependências** — T041, T053.
+- [X] T056 [US7] Aplicar padrões aos novos pedidos e conectar o limite ao despachante em `backend/src/main/java/` nos pacotes settings, conversion e queue. **Dependências** — T030, T038, T055.
+- [X] T057 [US7] Conectar formulário ao diálogo de pasta e completar tema escuro, foco de teclado e feedback em `frontend/src/app/settings/` e `frontend/src/styles.scss`. **Dependências** — T054, T056.
 
 ## Fase 10 — Empacotamento e revisão
 

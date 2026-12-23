@@ -9,4 +9,7 @@ header { border-bottom: 1px solid #454b53; }
 nav { display: flex; flex-wrap: wrap; gap: 1rem; padding-block: 1rem; }
 a { color: #b9d6ff; }
 a.active { font-weight: 700; }
-a:focus-visible { outline: 2px solid #b9d6ff; outline-offset: 4px; }
+:where(a, button, input, select, textarea, summary):focus-visible { outline: 2px solid #b9d6ff; outline-offset: 4px; }
+fieldset { border: 1px solid #454b53; padding: 1rem; }
+fieldset > label { display: block; margin-block: .5rem; }
+[role="alert"] { color: #ffb9ae; }

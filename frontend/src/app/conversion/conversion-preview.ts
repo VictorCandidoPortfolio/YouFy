@@ -1,12 +1,13 @@
 import { Component, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
 import { confirmedBatch, conversionItem, previewBatch, submitBatch, rates, type ConversionItem, type Validation } from './conversion-form';
 import { Destination } from '../storage/destination';
+import { SettingsClient } from '../settings/settings-client';
 import { metadataDraft, metadataFields, metadataPayload, prepareCover, type Metadata, type MetadataDraft } from '../metadata/metadata';
 
 interface Selection { id: string; title?: string; url: string; durationMs?: number; suggestedMetadata?: Metadata; thumbnailAvailable?: boolean; }
 interface PreparedCover { coverId: string; coverSource: 'original' | 'local'; name: string; }
-interface Draft { quality: number; start: string; end: string; fileName: string; organize: boolean; }
-const defaultDraft: Draft = { quality: 192, start: '', end: '', fileName: '', organize: false };
+interface Draft { quality?: number; start: string; end: string; fileName: string; organize: boolean; }
+const defaultDraft: Draft = { start: '', end: '', fileName: '', organize: false };
 
 @Component({
   selector: 'youfy-conversion-preview',
@@ -17,6 +18,7 @@ export class ConversionPreview {
   readonly selection = input.required<Selection[]>();
   protected readonly rates = rates;
   protected readonly destination = inject(Destination);
+  protected readonly settings = inject(SettingsClient);
   protected readonly metadataFields = metadataFields;
   private readonly metadata = signal<Record<string, MetadataDraft>>({});
   protected readonly covers = signal<Record<string, PreparedCover | undefined>>({});
@@ -33,7 +35,8 @@ export class ConversionPreview {
   private submission?: { body: string; key: string };
   private readonly abort = new AbortController();
   private readonly signature = computed(() => JSON.stringify([this.destination.state().selection?.grantId,
-    this.selection().map(item => [item.id, this.draft(item.id), this.fields(item), this.covers()[item.id]])]));
+    this.settings.current()?.destinationDisplayPath,
+    this.selection().map(item => [item.id, this.draft(item.id), this.quality(item.id), this.fields(item), this.covers()[item.id]])]));
   protected readonly current = computed(() => {
     const result = this.result();
     return result?.signature === this.signature() ? result : null;
@@ -89,6 +92,7 @@ export class ConversionPreview {
   }
 
   protected draft(id: string): Draft { return this.drafts()[id] ?? defaultDraft; }
+  protected quality(id: string): number { return this.draft(id).quality ?? this.settings.current()?.quality ?? 192; }
 
   protected update(id: string, patch: Partial<Draft>): void {
     this.drafts.update(values => ({ ...values, [id]: { ...this.draft(id), ...patch } }));
@@ -110,14 +114,15 @@ export class ConversionPreview {
     this.acknowledged.set(new Set());
     this.confirmed.set(false);
     try {
+      const preferences = this.settings.current() ?? await this.settings.load();
       const signature = this.signature();
       const grant = this.destination.state().selection;
-      if (!grant) throw new Error('Escolha uma pasta de destino.');
+      if (!grant && !preferences.destinationDisplayPath) throw new Error('Escolha uma pasta de destino.');
       const input = this.selection().map(item => {
         const { id } = item;
         const draft = this.draft(id);
         const cover = this.covers()[id];
-        return { ...conversionItem(id, draft.quality, draft.start, draft.end), destinationGrantId: grant.grantId,
+        return { ...conversionItem(id, this.quality(id), draft.start, draft.end), destinationGrantId: grant?.grantId,
           fileName: draft.fileName || undefined, organizeByArtistAlbum: draft.organize,
           metadata: metadataPayload(this.fields(item)), coverId: cover?.coverId, coverSource: cover?.coverSource };
       });

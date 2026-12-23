@@ -95,7 +95,7 @@ export class BackendProcess {
       body: fileIds ? JSON.stringify({ fileIds }) : undefined });
   }
 
-  async start(java: string, jar: string, dataDirectory: string, development: boolean, media: string): Promise<void> {
+  async start(java: string, jar: string, dataDirectory: string, development: boolean, media: string, musicDirectory?: string): Promise<void> {
     const temporary = join(dataDirectory, 'tmp');
     await mkdir(temporary, { recursive: true });
     const executable = resolve(java);
@@ -146,7 +146,7 @@ export class BackendProcess {
           }
         });
       });
-      child.stdin.write(JSON.stringify({ type: 'bootstrap', controlToken, sessionToken, dataDirectory, development }) + '\n');
+      child.stdin.write(JSON.stringify({ type: 'bootstrap', controlToken, sessionToken, dataDirectory, development, musicDirectory }) + '\n');
       const { port } = await handshake;
       lines.on('line', line => {
         if (line.length > 8192) return;

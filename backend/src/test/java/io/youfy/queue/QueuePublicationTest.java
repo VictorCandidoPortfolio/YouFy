@@ -130,7 +130,7 @@ class QueuePublicationTest {
             {"destinationGrantId":"%s","fileName":"%s","metadata":{},"organizeByArtistAlbum":false}
             """.formatted(grant, name));
         var source = new AudioSource.Item("abcdefghijk", 40000L, 128.0);
-        var snapshot = storage.configuration(configuration, name, source.videoId());
+        var snapshot = storage.configuration(configuration, name, source.videoId(), null);
         UUID id = writes.inTransaction(() -> {
             var created = repository.create(source, new ConversionOptions(128, null, null, 40000L), snapshot.toString(), null);
             assertEquals(created.task().id(), repository.claim().task().id());

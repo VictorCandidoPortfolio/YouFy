@@ -63,17 +63,33 @@ public class Publications {
     }
 
     /** Keep a server-side snapshot so queued work can resume after the renderer or backend exits. */
-    public ObjectNode configuration(JsonNode input, String title, String videoId) {
-        if (!input.path("destinationGrantId").isString()) throw new IllegalArgumentException("DESTINATION_REQUIRED");
-        StoragePaths.Destination destination;
-        synchronized (grants) {
-            destination = grants.get(UUID.fromString(input.path("destinationGrantId").asString()));
-        }
-        if (destination == null) throw new IllegalArgumentException("DESTINATION_UNAVAILABLE");
+    public ObjectNode configuration(JsonNode input, String title, String videoId, StoragePaths.Destination fallback) {
+        var grant = input.path("destinationGrantId");
+        var destination = grant.isMissingNode() ? fallback : granted(grant.asString(""));
+        if (destination == null) throw new IllegalArgumentException("DESTINATION_REQUIRED");
         var name = input.path("fileName");
         if (!name.isMissingNode() && (!name.isString() || name.asString().length() > 240)) {
             throw new IllegalArgumentException("INVALID_FILE_NAME");
         }
+        return snapshot(input, title, videoId, destination, name);
+    }
+
+    public StoragePaths.Destination granted(String raw) {
+        UUID id;
+        try { id = UUID.fromString(raw); }
+        catch (IllegalArgumentException error) { throw new IllegalArgumentException("DESTINATION_UNAVAILABLE"); }
+        if (!id.toString().equalsIgnoreCase(raw)) throw new IllegalArgumentException("DESTINATION_UNAVAILABLE");
+        StoragePaths.Destination destination;
+        synchronized (grants) { destination = grants.get(id); }
+        if (destination == null) throw new IllegalArgumentException("DESTINATION_UNAVAILABLE");
+        return destination;
+    }
+
+    public StoragePaths.Destination musicDestination(Path music) throws IOException {
+        return StoragePaths.checkDestination(StoragePaths.outputDirectory(StoragePaths.checkDestination(music), List.of("YouFy")));
+    }
+
+    private ObjectNode snapshot(JsonNode input, String title, String videoId, StoragePaths.Destination destination, JsonNode name) {
         var metadata = input.path("metadata");
         String artist = metadata.path("artist").asString(null);
         String album = metadata.path("album").asString(null);
@@ -89,7 +105,10 @@ public class Publications {
     }
 
     public void verifyDestination(JsonNode configuration) throws IOException {
-        var destination = destination(configuration);
+        verifyDestination(destination(configuration));
+    }
+
+    public void verifyDestination(StoragePaths.Destination destination) throws IOException {
         if (!StoragePaths.checkDestination(destination.path()).equals(destination)) throw new StoragePaths.Failure("DESTINATION_UNAVAILABLE");
     }
 

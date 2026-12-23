@@ -34,6 +34,7 @@ public final class DesktopBootstrap {
         if (message.path("development").asBoolean()) builder.profiles("development");
         try (var context = (ServletWebServerApplicationContext) builder.run(
             "--youfy.data-dir=" + dataRoot, "--logging.file.name=" + dataRoot.resolve("logs/backend.log"))) {
+            context.getBean(io.youfy.settings.Settings.class).initializeMusicFolder(message.path("musicDirectory").asString(""));
             var announce = Map.of("type", "ready", "apiVersion", "1",
                 "port", context.getWebServer().getPort(), "generation", UUID.randomUUID().toString());
             System.out.println(json.writeValueAsString(announce));

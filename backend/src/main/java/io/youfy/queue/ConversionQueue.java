@@ -5,6 +5,7 @@ import io.youfy.foundation.DatabaseWrites;
 import io.youfy.importing.AudioSource;
 import io.youfy.metadata.AudioMetadata;
 import io.youfy.metadata.Covers;
+import io.youfy.settings.Settings;
 import io.youfy.storage.Publications;
 import io.youfy.storage.StoragePaths;
 import jakarta.annotation.PreDestroy;
@@ -23,7 +24,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 @Service
 @DependsOnDatabaseInitialization
 class ConversionQueue {
-    private static final int CONCURRENCY = 2;
     private static final int MAX_ACTIVE = 1000;
     record Snapshot(UUID generation, long sequence, List<QueueRepository.Task> tasks) {}
     record Rejection(UUID importItemId, List<String> errors, List<String> warnings) {}
@@ -39,22 +39,25 @@ class ConversionQueue {
     private final QueueWork work;
     private final Publications publications;
     private final Covers covers;
+    private final Settings settings;
     private final JsonMapper json = JsonMapper.builder().build();
     private final QueueEvents events = new QueueEvents();
     private final UUID generation = UUID.randomUUID();
-    private final ExecutorService workers = Executors.newFixedThreadPool(CONCURRENCY);
+    private final ExecutorService workers = Executors.newFixedThreadPool(Settings.MAX_CONCURRENT);
     private final Map<UUID, AtomicBoolean> running = new HashMap<>();
     private final Map<UUID, Submission> submissions = new HashMap<>();
     private long sequence;
     private boolean closing;
 
-    ConversionQueue(QueueRepository repository, DatabaseWrites writes, AudioSource sources, QueueWork work, Publications publications, Covers covers) {
+    ConversionQueue(QueueRepository repository, DatabaseWrites writes, AudioSource sources, QueueWork work, Publications publications,
+                    Covers covers, Settings settings) {
         this.repository = repository;
         this.writes = writes;
         this.sources = sources;
         this.work = work;
         this.publications = publications;
         this.covers = covers;
+        this.settings = settings;
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -85,6 +88,7 @@ class ConversionQueue {
         var rejected = new ArrayList<Rejection>();
         var seen = new HashSet<UUID>();
         writes.inTransaction(() -> {
+            var preferences = settings.current();
             int remaining = MAX_ACTIVE - repository.activeCount();
             for (int index = 0; index < ids.size(); index++) {
                 UUID id = ids.get(index);
@@ -94,7 +98,7 @@ class ConversionQueue {
                 if (source.isEmpty()) { rejected.add(reject(id, "IMPORT_ITEM_UNAVAILABLE")); continue; }
                 var payload = batch.path("items").get(index);
                 try {
-                    var options = ConversionPreviewController.options(payload, source.get());
+                    var options = ConversionPreviewController.options(payload, source.get(), preferences.quality());
                     AudioMetadata.parse(payload.path("metadata"));
                     var cover = covers.validate(payload, id);
                     if (!payload.path("qualityWarningAcknowledged").asBoolean(false)) {
@@ -102,7 +106,8 @@ class ConversionQueue {
                             List.of(options.warning(source.get().audioBitrate()))));
                         continue;
                     }
-                    var config = publications.configuration(payload, source.get().title(), source.get().videoId());
+                    var config = publications.configuration(payload, source.get().title(), source.get().videoId(), preferences.destination());
+                    config.put("quality", options.quality());
                     config.remove("coverId");
                     if (cover != null) config.put("coverId", cover.toString());
                     var task = repository.create(source.get(), options, config.toString(), null).task();
@@ -153,9 +158,10 @@ class ConversionQueue {
         return attempt;
     }
 
-    private void dispatch() {
-        while (!closing && running.size() < CONCURRENCY) {
-            var next = writes.inTransaction(repository::claim);
+    @EventListener(Settings.Changed.class)
+    synchronized void dispatch() {
+        while (!closing) {
+            var next = writes.inTransaction(() -> running.size() < settings.current().maxConcurrent() ? repository.claim() : null);
             if (next == null) return;
             var id = next.task().id();
             var cancelled = new AtomicBoolean();

@@ -316,10 +316,10 @@ components:
         trackNumber: { type: integer, minimum: 1, maximum: 2147483647 }
     Conversion:
       type: object
-      required: [importItemId, quality, metadata, organizeByArtistAlbum]
+      required: [importItemId, metadata, organizeByArtistAlbum]
       properties:
         importItemId: { type: string, format: uuid }
-        quality: { type: integer, enum: [128, 192, 256, 320], description: Taxa de bits em kb/s }
+        quality: { type: integer, enum: [128, 192, 256, 320], description: Taxa em kb/s. Na ausência usa a preferência atual. }
         startMs: { type: integer }
         endMs: { type: integer }
         metadata: { $ref: '#/components/schemas/Metadata' }

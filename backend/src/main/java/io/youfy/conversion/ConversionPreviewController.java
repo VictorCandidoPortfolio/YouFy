@@ -3,6 +3,7 @@ package io.youfy.conversion;
 import io.youfy.importing.AudioSource;
 import io.youfy.metadata.AudioMetadata;
 import io.youfy.metadata.Covers;
+import io.youfy.settings.Settings;
 import io.youfy.storage.Publications;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.*;
@@ -18,12 +19,14 @@ public class ConversionPreviewController {
     private final AudioSource sources;
     private final Publications publications;
     private final Covers covers;
+    private final Settings settings;
     private final JsonMapper mapper = JsonMapper.builder().build();
 
-    ConversionPreviewController(AudioSource sources, Publications publications, Covers covers) {
+    ConversionPreviewController(AudioSource sources, Publications publications, Covers covers, Settings settings) {
         this.sources = sources;
         this.publications = publications;
         this.covers = covers;
+        this.settings = settings;
     }
 
     record Validation(UUID importItemId, List<String> errors, List<String> warnings) {}
@@ -40,37 +43,40 @@ public class ConversionPreviewController {
             if (!root.isObject() || root.size() != 1 || !items.isArray() || items.isEmpty() || items.size() > 1000) return invalid();
             var validations = new ArrayList<Validation>();
             var seen = new HashSet<UUID>();
+            var preferences = settings.current();
             for (var item : items) {
                 String rawId = item.path("importItemId").asString();
                 UUID id = UUID.fromString(rawId);
                 if (!id.toString().equalsIgnoreCase(rawId)) return invalid();
-                validations.add(seen.add(id) ? validate(id, item) : failed(id, "DUPLICATE_ITEM"));
+                validations.add(seen.add(id) ? validate(id, item, preferences) : failed(id, "DUPLICATE_ITEM"));
             }
             return ResponseEntity.ok(new Preview(List.copyOf(validations)));
         } catch (RuntimeException e) { return invalid(); }
     }
 
-    private Validation validate(UUID id, JsonNode data) {
+    private Validation validate(UUID id, JsonNode data, Settings.Preferences preferences) {
         var item = sources.find(id);
         if (item.isEmpty()) return failed(id, "IMPORT_ITEM_UNAVAILABLE");
         try {
             var input = item.orElseThrow();
-            var options = options(data, input);
+            var options = options(data, input, preferences.quality());
             AudioMetadata.parse(data.path("metadata"));
             covers.validate(data, id);
-            if (data.has("destinationGrantId") || data.has("fileName")) publications.configuration(data, input.title(), input.videoId());
+            if (data.has("destinationGrantId") || data.has("fileName") || preferences.destination() != null) {
+                publications.configuration(data, input.title(), input.videoId(), preferences.destination());
+            }
             return new Validation(id, List.of(), List.of(options.warning(input.audioBitrate())));
         } catch (IllegalArgumentException e) { return failed(id, e.getMessage()); }
     }
 
-    public static ConversionOptions options(JsonNode data, AudioSource.Item input) {
+    public static ConversionOptions options(JsonNode data, AudioSource.Item input, int defaultQuality) {
         var quality = data.path("quality");
-        if (!quality.isIntegralNumber() || !quality.canConvertToInt()) throw new IllegalArgumentException("INVALID_QUALITY");
+        if (!quality.isMissingNode() && (!quality.isIntegralNumber() || !quality.canConvertToInt())) throw new IllegalArgumentException("INVALID_QUALITY");
         if (!data.path("metadata").isObject() || !data.path("organizeByArtistAlbum").isBoolean()
             || (data.has("qualityWarningAcknowledged") && !data.path("qualityWarningAcknowledged").isBoolean())) {
             throw new IllegalArgumentException("INVALID_CONFIGURATION");
         }
-        return new ConversionOptions(quality.asInt(), millis(data, "startMs"), millis(data, "endMs"), input.durationMs());
+        return new ConversionOptions(quality.asInt(defaultQuality), millis(data, "startMs"), millis(data, "endMs"), input.durationMs());
     }
 
     private static Long millis(JsonNode data, String key) {

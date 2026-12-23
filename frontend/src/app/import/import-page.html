@@ -1,18 +1,18 @@
 <h2>Importação</h2>
-<form (submit)="$event.preventDefault(); submit(urls.value)">
+<form (submit)="$event.preventDefault(); state.submit(urls.value)">
   <label for="urls">URLs do YouTube, uma por linha</label>
   <div><textarea #urls id="urls" name="urls" rows="6" cols="54"></textarea></div>
-  <button type="submit" [disabled]="busy()">Importar</button>
+  <button type="submit" [disabled]="state.busy()">Importar</button>
 </form>
-@if (busy()) { <p role="status">Carregando prévia…</p> }
-@if (error()) { <p role="alert">{{ error() }}</p> }
-@if (!items().length && !busy() && !error()) { <p>Nenhum vídeo importado.</p> }
-@if (items().length) {
+@if (state.busy()) { <p role="status">Carregando prévia…</p> }
+@if (state.error()) { <p role="alert">{{ state.error() }}</p> }
+@if (!state.items().length && !state.busy() && !state.error()) { <p>Nenhum vídeo importado.</p> }
+@if (state.items().length) {
   <p aria-live="polite">{{ selected().size }} selecionado(s)</p>
   <ul>
-    @for (item of items(); track item.id) {
+    @for (item of state.items(); track item.id) {
       <li>
-        @if (images()[item.id]; as image) { <img [src]="image" alt="" width="120" loading="lazy"> }
+        @if (state.images()[item.id]; as image) { <img [src]="image" alt="" width="120" loading="lazy"> }
         <label>
           <input type="checkbox" [disabled]="!!item.issue" [checked]="selected().has(item.id)"
                  (change)="toggle(item, $any($event.target).checked)">
@@ -21,12 +21,12 @@
         @if (item.channel) { <span> · {{ item.channel }}</span> }
         @if (item.durationMs != null) { <span> · {{ item.durationMs / 1000 }} s</span> }
         @if (item.playlistId) { <span> · Playlist {{ item.playlistId }}</span> }
-        @if (item.issue) { <span> · {{ label(item.issue) }}</span> }
+        @if (item.issue) { <span> · {{ state.label(item.issue) }}</span> }
         @if (item.previouslyConverted && !item.issue) { <span> · Já convertido anteriormente</span> }
       </li>
     }
   </ul>
 }
-@if (conversionSelection().length) {
-  <youfy-conversion-preview [selection]="conversionSelection()" />
+@if (state.conversionSelection().length) {
+  <youfy-conversion-preview [selection]="state.conversionSelection()" />
 }

@@ -35,7 +35,7 @@ public final class StoragePaths {
         throw new Failure("FILE_MISSING");
     }
 
-    record Destination(Path path, String identity) {}
+    public record Destination(Path path, String identity) {}
     record Stage(Path directory, String directoryIdentity, String identity) {
         Path file() { return directory.resolve("candidate"); }
     }

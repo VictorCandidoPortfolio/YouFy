@@ -109,6 +109,17 @@ que ele está indisponível.
 a tarefa da fila e o MP3. Ao importar um vídeo novamente, o aviso de conversão
 anterior considera as conversões concluídas que continuam visíveis no histórico.
 
+### Configurações
+
+Salve a qualidade padrão, a pasta de destino e o máximo de 1 a 4 conversões
+simultâneas. O YouFy começa com 192 kb/s e duas conversões simultâneas. Quando
+puder usar a pasta Música do sistema, cria nela a subpasta YouFy. Se o destino
+inicial estiver indisponível, escolha uma pasta em **Configurações** ou na prévia.
+
+As novas conversões usam os padrões salvos na ausência de uma escolha na prévia.
+Tarefas já criadas conservam a qualidade e o destino. Ao reduzir o limite, as
+conversões em andamento terminam e a fila aguarda capacidade para iniciar outras.
+
 ### Publicação segura
 
 A publicação cria um intermediário privado no mesmo volume e usa um hard link

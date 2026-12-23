@@ -19,6 +19,14 @@ public class StorageBudget {
     public final class Lease implements AutoCloseable {
         private long bytes;
         private Lease(long bytes) { this.bytes = bytes; }
+        public void grow(long target) throws IOException {
+            synchronized (StorageBudget.this) {
+                if (target <= bytes) return;
+                if (target - bytes > LIMIT - reserved) throw new StoragePaths.Failure("INSUFFICIENT_STORAGE");
+                reserved += target - bytes;
+                bytes = target;
+            }
+        }
         @Override public void close() {
             synchronized (StorageBudget.this) {
                 reserved -= bytes;

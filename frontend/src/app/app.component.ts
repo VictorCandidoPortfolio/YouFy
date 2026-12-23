@@ -2,6 +2,9 @@ import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import type { BackendStatus } from './desktop-connection';
 import { QueueStore } from './queue/queue-store';
+import { ExportState } from './queue/export-state';
+import { ImportState } from './import/import-state';
+import { SettingsClient } from './settings/settings-client';
 
 @Component({
   selector: 'youfy-root',
@@ -12,6 +15,9 @@ import { QueueStore } from './queue/queue-store';
 export class AppComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly queue = inject(QueueStore);
+  private readonly settings = inject(SettingsClient);
+  protected readonly imports = inject(ImportState);
+  protected readonly exports = inject(ExportState);
   protected readonly status = signal<BackendStatus>('starting');
   protected readonly diagnostic = signal<string | undefined>(undefined);
   protected readonly statusText: Record<BackendStatus, string> = {
@@ -48,7 +54,10 @@ export class AppComponent {
       }
       if (revision === checkpoint) {
         this.status.set(connection.status);
-        if (connection.status === 'ready') this.queue.start();
+        if (connection.status === 'ready') {
+          this.queue.start();
+          void this.settings.load().catch(() => undefined);
+        }
         this.diagnostic.set(connection.status === 'unavailable' ? connection.message : undefined);
       }
     }).catch(() => {

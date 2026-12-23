@@ -2,6 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { QueueStore } from './queue-store';
 import type { Status, Task } from './queue-state';
 import type { ExportSelection } from '../desktop-connection';
+import { ExportState } from './export-state';
 
 @Component({
   standalone: true,
@@ -9,6 +10,8 @@ import type { ExportSelection } from '../desktop-connection';
     <h2>Fila</h2>
     @if (!queue.connected()) { <p role="status">Aguardando conexão com a fila.</p> }
     @if (error()) { <p role="alert">{{ error() }}</p> }
+    @if (exports.error()) { <p role="alert">{{ exports.error() }}</p> }
+    @if (exporting()) { <p role="status">Exportação em andamento…</p> }
     @if (saved()) { <p role="status">Exportação salva.</p> }
     @if (queue.snapshot()?.tasks; as tasks) {
       @if (!tasks.length) { <p>Nenhuma tarefa na fila.</p> }
@@ -43,8 +46,9 @@ export class QueuePage {
   protected readonly queue = inject(QueueStore);
   protected readonly error = signal('');
   protected readonly busy = signal(false);
-  protected readonly exporting = signal(false);
-  protected readonly saved = signal(false);
+  protected readonly exports = inject(ExportState);
+  protected readonly exporting = this.exports.busy;
+  protected readonly saved = this.exports.saved;
   protected readonly selected = signal<ReadonlySet<string>>(new Set());
   protected readonly hasFile = (task: Task) => Boolean(task.fileId);
   protected readonly labels: Record<Status, string> = {
@@ -78,16 +82,6 @@ export class QueuePage {
   }
 
   protected async save(selection: ExportSelection): Promise<void> {
-    if (this.exporting()) return;
-    this.exporting.set(true);
-    this.error.set('');
-    this.saved.set(false);
-    try {
-      const result = await window.youfy?.saveExport(selection);
-      if (!result) throw new Error();
-      if (!result.cancelled && !result.saved) this.error.set(result.message ?? 'Não foi possível salvar a exportação.');
-      this.saved.set(result.saved);
-    } catch { this.error.set('Não foi possível salvar a exportação.'); }
-    finally { this.exporting.set(false); }
+    await this.exports.save(selection);
   }
 }

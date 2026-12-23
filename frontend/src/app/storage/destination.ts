@@ -18,6 +18,7 @@ export class Destination {
   private readonly value = signal<State>({});
   readonly state = this.value.asReadonly();
   readonly busy = signal(false);
+  reset(): void { this.value.set({}); }
 
   async choose(): Promise<void> {
     if (this.busy()) return;

@@ -68,7 +68,9 @@ async function start(): Promise<void> {
     ? resolve(process.env['YOUFY_DATA_DIR']) : app.getPath('userData');
   try {
     const media = app.isPackaged ? join(process.resourcesPath, 'media') : join(project, '.local', 'media');
-    await backend.start(java, jar, data, development, media);
+    let musicDirectory: string | undefined;
+    try { musicDirectory = app.getPath('music'); } catch { /* The user can choose a destination. */ }
+    await backend.start(java, jar, data, development, media, musicDirectory);
   } catch (error) {
     backend.unavailable(error);
     const connection = backend.getConnection();

@@ -18,6 +18,7 @@ public class IndividualConversion {
     private final StorageBudget budget;
     private static final long MAX_AUDIO = 512L * 1024 * 1024;
     private static final long MAX_SOURCE = 1024L * 1024 * 1024;
+    private static final long RESERVATION_STEP = 16L * 1024 * 1024;
 
     IndividualConversion(AudioSource source, @Value("${youfy.data-dir}") String data,
                          @Value("${YOUFY_MEDIA_DIR:.local/media}") String media, StorageBudget budget) {
@@ -47,7 +48,7 @@ public class IndividualConversion {
         var validated = new ConversionOptions(options.quality(), options.startMs(), options.endMs(), item.durationMs());
         if (!acknowledged) throw new IllegalArgumentException(validated.warning(item.audioBitrate()));
         Path tools = Mp3Encoder.toolsDirectory(media);
-        var lease = budget.reserve(temporary, MAX_SOURCE + MAX_AUDIO);
+        var lease = budget.reserve(temporary, RESERVATION_STEP);
         Output output = null;
         try {
             Path directory = StoragePaths.privateDirectory(temporary, "conversion-");
@@ -58,6 +59,14 @@ public class IndividualConversion {
             Path candidate = output.file();
             java.util.function.BooleanSupplier stop = () -> {
                 try {
+                    long used = 0;
+                    try (var files = Files.newDirectoryStream(directory)) {
+                        for (Path file : files) {
+                            try { used += Files.size(file); }
+                            catch (NoSuchFileException ignored) { /* The extractor renamed a partial file. */ }
+                        }
+                    }
+                    lease.grow((used / RESERVATION_STEP + 1) * RESERVATION_STEP);
                     boolean exceeded = (!Files.notExists(candidate) && Files.size(candidate) > MAX_AUDIO)
                         || Files.getFileStore(directory).getUsableSpace() < 512L * 1024 * 1024;
                     if (exceeded) spaceExceeded.set(true);
@@ -81,6 +90,7 @@ public class IndividualConversion {
                 throw error;
             }
             if (Files.size(candidate) > MAX_AUDIO) throw new StoragePaths.Failure("INSUFFICIENT_STORAGE");
+            lease.grow(Files.size(audio) + Files.size(candidate) + (picture == null ? 0 : Files.size(picture)));
             return output;
         } catch (IOException | InterruptedException | RuntimeException e) {
             try { if (output != null) output.close(); else lease.close(); }

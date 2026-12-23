@@ -4,10 +4,20 @@
 </header>
 @if (status() === 'ready') {
   <nav aria-label="Áreas do YouFy">
-    <a routerLink="/importacao" routerLinkActive="active" ariaCurrentWhenActive="page">Importação</a>
-    <a routerLink="/fila" routerLinkActive="active" ariaCurrentWhenActive="page">Fila</a>
+    <a routerLink="/importacao" routerLinkActive="active" #importLink="routerLinkActive" ariaCurrentWhenActive="page">Importação</a>
+    <a routerLink="/fila" routerLinkActive="active" #queueLink="routerLinkActive" ariaCurrentWhenActive="page">Fila</a>
     <a routerLink="/historico" routerLinkActive="active" ariaCurrentWhenActive="page">Histórico</a>
     <a routerLink="/configuracoes" routerLinkActive="active" ariaCurrentWhenActive="page">Configurações</a>
   </nav>
+  @if (!importLink.isActive) {
+    @if (imports.busy()) { <p role="status">Importação em andamento…</p> }
+    @else if (imports.error()) { <p role="alert">{{ imports.error() }}</p> }
+    @else if (imports.completed()) { <p role="status">Importação concluída.</p> }
+  }
+  @if (!queueLink.isActive) {
+    @if (exports.busy()) { <p role="status">Exportação em andamento…</p> }
+    @else if (exports.error()) { <p role="alert">{{ exports.error() }}</p> }
+    @else if (exports.saved()) { <p role="status">Exportação salva.</p> }
+  }
   <main><router-outlet /></main>
 }
