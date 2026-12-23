@@ -17,6 +17,24 @@ public final class StoragePaths {
 
     private StoragePaths() {}
 
+    public static boolean resultAvailable(Path path, long size, String identity) {
+        try (var held = openResult(path, size, identity)) { return true; }
+        catch (IOException error) { return false; }
+    }
+
+    static WindowsFileIdentity.HeldPath openResult(Path path, long size, String identity) throws IOException {
+        if (!WINDOWS) throw new Failure("FILE_MISSING");
+        WindowsFileIdentity.HeldPath held;
+        try { held = WindowsFileIdentity.hold(path); }
+        catch (IOException error) { throw new Failure("FILE_MISSING"); }
+        try {
+            if (held.identity().equals(identity) && Files.isRegularFile(path, NOFOLLOW_LINKS)
+                && Files.size(path) == size && Files.isReadable(path)) return held;
+        } catch (IOException ignored) { }
+        held.close();
+        throw new Failure("FILE_MISSING");
+    }
+
     record Destination(Path path, String identity) {}
     record Stage(Path directory, String directoryIdentity, String identity) {
         Path file() { return directory.resolve("candidate"); }

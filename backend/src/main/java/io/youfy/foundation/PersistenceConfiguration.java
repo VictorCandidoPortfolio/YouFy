@@ -26,7 +26,22 @@ class PersistenceConfiguration {
         sqlite.setSynchronous(SQLiteConfig.SynchronousMode.FULL);
         sqlite.enforceForeignKeys(true);
         sqlite.setBusyTimeout(5_000);
-        var driver = new SQLiteDataSource(sqlite);
+        var driver = new SQLiteDataSource(sqlite) {
+            @Override public org.sqlite.SQLiteConnection getConnection(String user, String password) throws SQLException {
+                var connection = super.getConnection(user, password);
+                try {
+                    org.sqlite.Function.create(connection, "youfy_casefold", new org.sqlite.Function() {
+                        @Override protected void xFunc() throws SQLException {
+                            result(value_text(0).toLowerCase(java.util.Locale.ROOT));
+                        }
+                    }, 1, org.sqlite.Function.FLAG_DETERMINISTIC);
+                    return connection;
+                } catch (SQLException error) {
+                    connection.close();
+                    throw error;
+                }
+            }
+        };
         driver.setUrl("jdbc:sqlite:" + area.database());
         var pool = new HikariConfig();
         pool.setDataSource(driver);

@@ -96,6 +96,8 @@ class LoopbackFilter extends OncePerRequestFilter {
         String path = request.getRequestURI();
         boolean post = (acceptsBody(request) || path.equals("/api/v1/covers") || path.matches("/api/v1/tasks/[0-9a-fA-F-]{36}/(?:cancel|retry)"))
             && headers(request, "Access-Control-Request-Method").equals(List.of("POST"));
+        boolean delete = path.matches("/api/v1/history/[0-9a-fA-F-]{36}")
+            && headers(request, "Access-Control-Request-Method").equals(List.of("DELETE"));
         var permittedHeaders = new java.util.HashSet<>(java.util.Set.of("x-youfy-session"));
         if (post && acceptsBody(request)) permittedHeaders.add("content-type");
         if (post && "/api/v1/tasks".equals(path)) permittedHeaders.add("idempotency-key");
@@ -103,12 +105,12 @@ class LoopbackFilter extends OncePerRequestFilter {
             .flatMap(header -> java.util.Arrays.stream(header.split(",")))
             .map(header -> header.strip().toLowerCase(java.util.Locale.ROOT))
             .collect(java.util.stream.Collectors.toSet());
-        if ((!post && !headers(request, "Access-Control-Request-Method").equals(List.of("GET"))) ||
+        if ((!post && !delete && !headers(request, "Access-Control-Request-Method").equals(List.of("GET"))) ||
             !requestedHeaders.equals(permittedHeaders)) {
             reject(response, 403, "ACCESS_DENIED", "Acesso local negado.");
             return;
         }
-        response.setHeader("Access-Control-Allow-Methods", post ? "POST" : "GET");
+        response.setHeader("Access-Control-Allow-Methods", post ? "POST" : delete ? "DELETE" : "GET");
         response.setHeader("Access-Control-Allow-Headers", String.join(", ", permittedHeaders));
         response.setStatus(204);
     }

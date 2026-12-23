@@ -97,6 +97,20 @@ pasta escolhida. Em **Fila**, use **Salvar MP3** para gravar uma cópia ou marqu
 **Incluir no ZIP** nas linhas desejadas e clique em **Exportar ZIP**. Um nome
 já ocupado é preservado e a operação informa a colisão.
 
+### Histórico
+
+Em **Histórico**, pesquise por título ou URL e filtre por estado ou período.
+As datas do seletor seguem o horário local e incluem os dois dias escolhidos.
+Abra **Configuração da conversão** para conferir os parâmetros usados. Se o
+arquivo for movido ou excluído, a tela mantém o caminho registrado e indica
+que ele está indisponível.
+
+**Remover registro** pede confirmação e oculta o item do histórico, preservando
+a tarefa da fila e o MP3. Ao importar um vídeo novamente, o aviso de conversão
+anterior considera as conversões concluídas que continuam visíveis no histórico.
+
+### Publicação segura
+
 A publicação cria um intermediário privado no mesmo volume e usa um hard link
 no NTFS para criar o nome definitivo sem substituir. A intenção no SQLite, a
 identidade física e o checksum permitem reconciliar uma interrupção sem atribuir

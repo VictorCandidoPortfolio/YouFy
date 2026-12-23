@@ -21,7 +21,12 @@ class ImportSessions implements AutoCloseable {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record Item(UUID id, String url, String videoId, String playlistId, String title, Long durationMs,
                 String channel, boolean thumbnailAvailable, String issue, boolean previouslyConverted,
-                Map<String, Object> suggestedMetadata, @JsonIgnore URI thumbnail, @JsonIgnore Double audioBitrate) {}
+                Map<String, Object> suggestedMetadata, @JsonIgnore URI thumbnail, @JsonIgnore Double audioBitrate) {
+        Item markPreviouslyConverted() {
+            return new Item(id, url, videoId, playlistId, title, durationMs, channel, thumbnailAvailable, issue, true,
+                suggestedMetadata, thumbnail, audioBitrate);
+        }
+    }
     record Snapshot(UUID id, String status, List<Item> items) {}
     private static final class Job {
         final Instant created = Instant.now();

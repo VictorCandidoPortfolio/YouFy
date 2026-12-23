@@ -73,11 +73,40 @@ class QueuePublicationTest {
             try (var paths = Files.list(output)) { assertEquals(2, paths.count()); }
 
             String base = "http://127.0.0.1:" + context.getWebServer().getPort() + "/api/v1";
+            var history = client.send(request(base + "/history?status=COMPLETED&q=abcdefghijk&size=1").GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, history.statusCode(), history.body());
+            var historyPage = json.readTree(history.body());
+            assertEquals(1, historyPage.path("total").asInt());
+            var entry = historyPage.path("items").get(0);
+            assertTrue(entry.path("fileAvailable").asBoolean());
+            assertEquals(output.resolve("published.mp3").toString(), entry.path("filePath").asString());
+            assertFalse(entry.path("configuration").has("storageIdentity"));
+            assertEquals(128, entry.path("configuration").path("quality").asInt());
+            var later = client.send(request(base + "/history?from=2099-01-01T00%3A00%3A00Z").GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+            assertEquals(0, json.readTree(later.body()).path("total").asInt());
+            var secondPage = client.send(request(base + "/history?size=1&page=1").GET().build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals(3, json.readTree(secondPage.body()).path("total").asInt());
+            assertEquals(1, json.readTree(secondPage.body()).path("items").size());
             var download = client.send(request(base + "/files/" + completed.fileId() + "/download").GET().build(),
                 HttpResponse.BodyHandlers.ofByteArray());
             assertEquals(200, download.statusCode());
             assertEquals("audio/mpeg", download.headers().firstValue("Content-Type").orElseThrow());
             assertArrayEquals(Files.readAllBytes(media), download.body());
+            Files.move(output.resolve("published.mp3"), output.resolve("moved.mp3"));
+            var moved = client.send(request(base + "/history?status=COMPLETED").GET().build(), HttpResponse.BodyHandlers.ofString());
+            var movedEntry = json.readTree(moved.body()).path("items").get(0);
+            assertFalse(movedEntry.path("fileAvailable").asBoolean());
+            assertEquals(output.resolve("published.mp3").toString(), movedEntry.path("filePath").asString());
+            Files.move(output.resolve("moved.mp3"), output.resolve("published.mp3"));
+            var deletion = client.send(request(base + "/history/" + entry.path("id").asString()).DELETE().build(),
+                HttpResponse.BodyHandlers.discarding());
+            assertEquals(204, deletion.statusCode());
+            var hidden = client.send(request(base + "/history?status=COMPLETED").GET().build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals(0, json.readTree(hidden.body()).path("total").asInt());
+            assertArrayEquals(download.body(), Files.readAllBytes(output.resolve("published.mp3")));
+            assertEquals(QueueRepository.State.COMPLETED, repository.get(published).task().status());
             var zip = zip(client, base, completed.fileId());
             assertEquals(200, zip.statusCode());
             try (var contents = new ZipInputStream(new ByteArrayInputStream(zip.body()))) {

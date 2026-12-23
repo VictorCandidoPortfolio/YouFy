@@ -43,6 +43,11 @@ class ImportHttpTest {
              .profiles("import-fixture")
              .initializers(ctx -> ctx.getBeanFactory().registerSingleton("loopbackCredentials", credentials))
              .run("--youfy.data-dir=" + root); var client = HttpClient.newHttpClient()) {
+            var previous = java.util.UUID.randomUUID();
+            context.getBean(org.springframework.jdbc.core.JdbcTemplate.class).update("""
+                INSERT INTO conversion_attempt(id,video_id,source_url,quality,configuration,status,progress,version,created_at)
+                VALUES(?,'abcdefghijk','https://www.youtube.com/watch?v=abcdefghijk',128,'{}','COMPLETED',100,1,'2025-01-01T00:00:00Z')
+                """, previous.toString());
             String base = "http://127.0.0.1:" + context.getWebServer().getPort() + "/api/v1/imports";
             var json = JsonMapper.builder().build();
             var cors = HttpRequest.newBuilder(URI.create(base)).header("Origin", "app://youfy")
@@ -64,12 +69,21 @@ class ImportHttpTest {
                     assertFalse(entry.has("thumbnail"));
                     assertEquals("Fixture", entry.path("suggestedMetadata").path("title").asString());
                     assertFalse(entry.path("suggestedMetadata").has("artist"));
+                    assertTrue(entry.path("previouslyConverted").asBoolean());
                     item = entry.path("id").asString();
                     break;
                 }
                 Thread.sleep(20);
             }
             assertNotNull(item);
+            String history = base.replace("/imports", "/history") + "/" + previous;
+            var deletePreflight = auth(history, renderer).header("Access-Control-Request-Method", "DELETE")
+                .header("Access-Control-Request-Headers", "x-youfy-session")
+                .method("OPTIONS", HttpRequest.BodyPublishers.noBody()).build();
+            assertEquals(204, client.send(deletePreflight, HttpResponse.BodyHandlers.discarding()).statusCode());
+            assertEquals(204, client.send(auth(history, renderer).DELETE().build(), HttpResponse.BodyHandlers.discarding()).statusCode());
+            var refreshed = client.send(auth(session, renderer).GET().build(), HttpResponse.BodyHandlers.ofString());
+            assertFalse(json.readTree(refreshed.body()).path("items").get(0).path("previouslyConverted").asBoolean());
             String image = base + "/items/" + item + "/thumbnail";
             var response = client.send(auth(image, renderer).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
             assertEquals(200, response.statusCode());

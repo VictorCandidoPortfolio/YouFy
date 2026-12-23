@@ -98,11 +98,11 @@ description: "Tarefas incrementais de implementação do YouFy"
 
 **Checkpoint e teste independente** — Após reiniciar, buscar e filtrar, sinalizar item já convertido, identificar saída ausente e remover registro preservando o arquivo.
 
-- [ ] T048 [P] [US6] Testar contrato do histórico, persistência, filtros, arquivo ausente, remoção lógica e aviso de conversão anterior em `backend/src/test/`. **Dependências** — T042.
-- [ ] T049 [P] [US6] Testar filtros, resultados e remoção do registro na `frontend/src/app/` em `frontend/src/app/history/`. **Dependências** — T042.
-- [ ] T050 [US6] Criar visibilidade persistente e índices por identidade, estado e data, projetando origem e resultado em `backend/src/main/resources/db/migration/` e `backend/src/main/java/` no pacote history. Aplicar as definições de `Registro de histórico.Visibilidade do registro da tentativa`, `Registro de histórico.origem`, `Registro de histórico.data`, `Registro de histórico.configuração`, `Registro de histórico.estado`, `Registro de histórico.localização opcional do resultado` em [data-model.md](./data-model.md#entidades-e-relações). **Dependências** — T037, T048.
-- [ ] T051 [US6] Implementar busca paginada, disponibilidade, remoção lógica e consulta por identidade na importação em `backend/src/main/java/` nos pacotes history e importing. **Dependências** — T018, T040, T050.
-- [ ] T052 [US6] Integrar filtros, resultados e remoção confirmada em `frontend/src/app/history/`. **Dependências** — T049, T051.
+- [X] T048 [P] [US6] Testar contrato do histórico, persistência, filtros, arquivo ausente, remoção lógica e aviso de conversão anterior em `backend/src/test/`. **Dependências** — T042.
+- [X] T049 [P] [US6] Testar filtros, resultados e remoção do registro na `frontend/src/app/` em `frontend/src/app/history/`. **Dependências** — T042.
+- [X] T050 [US6] Criar visibilidade persistente e índices por identidade, estado e data, projetando origem e resultado em `backend/src/main/resources/db/migration/` e `backend/src/main/java/` no pacote history. Aplicar as definições de `Registro de histórico.Visibilidade do registro da tentativa`, `Registro de histórico.origem`, `Registro de histórico.data`, `Registro de histórico.configuração`, `Registro de histórico.estado`, `Registro de histórico.localização opcional do resultado` em [data-model.md](./data-model.md#entidades-e-relações). **Dependências** — T037, T048.
+- [X] T051 [US6] Implementar busca paginada, disponibilidade, remoção lógica e consulta por identidade na importação em `backend/src/main/java/` nos pacotes history e importing. **Dependências** — T018, T040, T050.
+- [X] T052 [US6] Integrar filtros, resultados e remoção confirmada em `frontend/src/app/history/`. **Dependências** — T049, T051.
 
 ## Fase 9 — US7 · Configurar preferências e navegar (P2)
 

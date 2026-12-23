@@ -1,5 +1,6 @@
 package io.youfy.importing;
 
+import io.youfy.history.History;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -17,11 +18,13 @@ class ImportController {
     private static final int MAX_BODY = 256 * 1024;
     private final ImportSessions sessions;
     private final ImportSource source;
+    private final History history;
     private final JsonMapper mapper = JsonMapper.builder().build();
 
-    ImportController(ImportSessions sessions, ImportSource source) {
+    ImportController(ImportSessions sessions, ImportSource source, History history) {
         this.sessions = sessions;
         this.source = source;
+        this.history = history;
     }
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -49,7 +52,12 @@ class ImportController {
     @GetMapping("/{id}")
     ResponseEntity<?> get(@PathVariable UUID id) {
         var snapshot = sessions.find(id);
-        return snapshot == null ? missing() : ResponseEntity.ok(snapshot);
+        if (snapshot == null) return missing();
+        var ids = snapshot.items().stream().map(ImportSessions.Item::videoId).filter(java.util.Objects::nonNull).distinct().toList();
+        var converted = history.previouslyConverted(ids);
+        var items = snapshot.items().stream()
+            .map(item -> item.videoId() != null && converted.contains(item.videoId()) ? item.markPreviouslyConverted() : item).toList();
+        return ResponseEntity.ok(new ImportSessions.Snapshot(snapshot.id(), snapshot.status(), items));
     }
 
     @GetMapping("/items/{id}/thumbnail")

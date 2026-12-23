@@ -6,6 +6,7 @@ interface Item {
   id: string; url: string; videoId?: string; playlistId?: string; title?: string; channel?: string;
   durationMs?: number; thumbnailAvailable?: boolean; issue?: string;
   suggestedMetadata?: Metadata;
+  previouslyConverted?: boolean;
 }
 interface ImportResult { id: string; status: string; items: Item[]; }
 

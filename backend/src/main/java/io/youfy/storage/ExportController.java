@@ -118,21 +118,11 @@ class ExportController {
     }
 
     private static boolean available(PublicationStore.Result file) {
-        if (file == null) return false;
-        try (var held = open(file)) { return true; }
-        catch (IOException error) { return false; }
+        return file != null && StoragePaths.resultAvailable(file.path(), file.size(), file.identity());
     }
 
     private static WindowsFileIdentity.HeldPath open(PublicationStore.Result file) throws IOException {
-        WindowsFileIdentity.HeldPath held;
-        try { held = WindowsFileIdentity.hold(file.path()); }
-        catch (IOException error) { throw new StoragePaths.Failure("FILE_MISSING"); }
-        try {
-            if (held.identity().equals(file.identity()) && Files.isRegularFile(file.path(), NOFOLLOW_LINKS)
-                && Files.size(file.path()) == file.size()) return held;
-        } catch (IOException ignored) { }
-        held.close();
-        throw new StoragePaths.Failure("FILE_MISSING");
+        return StoragePaths.openResult(file.path(), file.size(), file.identity());
     }
 
     static String entryName(Path path, Set<String> taken) {

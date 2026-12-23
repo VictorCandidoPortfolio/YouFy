@@ -22,6 +22,7 @@
         @if (item.durationMs != null) { <span> · {{ item.durationMs / 1000 }} s</span> }
         @if (item.playlistId) { <span> · Playlist {{ item.playlistId }}</span> }
         @if (item.issue) { <span> · {{ label(item.issue) }}</span> }
+        @if (item.previouslyConverted && !item.issue) { <span> · Já convertido anteriormente</span> }
       </li>
     }
   </ul>

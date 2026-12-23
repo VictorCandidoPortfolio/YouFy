@@ -51,9 +51,29 @@ app.on('browser-window-created', (_event, window) => {
         assert.equal(snapshot.tasks.filter(task => task.status === 'COMPLETED' && task.fileId).length, 3);
         assert.equal(snapshot.tasks.filter(task => task.status === 'CANCELLED').length, 1);
         assert.equal(snapshot.tasks.filter(task => task.errorCode === 'OUTPUT_COLLISION').length, 1);
-        assert.ok(existsSync(join(output, 'Artist', 'Album', 'track-0.mp3')));
+        const published = join(output, 'Artist', 'Album', 'track-0.mp3');
+        assert.ok(existsSync(published));
+        const [historyStatus, history] = await request('GET', '/history?status=COMPLETED&q=' + encodeURIComponent('TÍTULO EDITADO'));
+        assert.equal(historyStatus, 200, JSON.stringify(history));
+        assert.equal(history.total, 1);
+        assert.equal(history.items[0].filePath, published);
+        await run("document.querySelector('a[href=\"/historico\"]').click()");
+        await poll(() => run("document.body.textContent.includes('Título editado')"), Boolean);
+        await run(`(() => {
+          const form = document.querySelector('form');
+          form.querySelector('input[name=q]').value = 'TÍTULO EDITADO';
+          form.querySelector('select[name=status]').value = 'COMPLETED';
+          form.querySelector('button[type=submit]').click();
+        })()`);
+        await poll(() => run("document.querySelectorAll('article').length === 1 && document.body.textContent.includes('Arquivo disponível')"), Boolean);
+        const button = label => run(`[...document.querySelectorAll('button')].find(button => button.textContent.trim() === ${JSON.stringify(label)})?.click()`);
+        await button('Remover registro');
+        await button('Confirmar remoção');
+        await poll(() => run("document.body.textContent.includes('Registro removido do histórico.')"), Boolean);
+        assert.ok(existsSync(published));
+        assert.equal((await request('GET', '/history?status=COMPLETED'))[1].total, 2);
         result = 0;
-        console.log('Desktop restart: persisted queue and published file verified.');
+        console.log('Desktop restart: persisted queue, history and removal preserving the MP3 verified.');
         return;
       }
       await assert.rejects(run("window.youfy.saveExport({fileId:'../../outside'})"));

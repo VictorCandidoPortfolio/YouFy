@@ -1,0 +1,61 @@
+<h2>Histórico</h2>
+<form (submit)="$event.preventDefault(); search(query.value, status.value, from.value, to.value)">
+  <label>Pesquisar por título ou origem <input #query name="q" type="search" maxlength="200"></label>
+  <label>Estado
+    <select #status name="status">
+      <option value="">Todos</option>
+      @for (state of states; track state) { <option [value]="state">{{ labels[state] }}</option> }
+    </select>
+  </label>
+  <label>De <input #from type="date" name="from"></label>
+  <label>Até <input #to type="date" name="to"></label>
+  <button type="submit" [disabled]="busy()">Pesquisar</button>
+</form>
+@if (busy()) { <p role="status">Atualizando histórico…</p> }
+@if (error()) { <p role="alert">{{ error() }}</p> }
+@if (feedback()) { <p role="status">{{ feedback() }}</p> }
+@if (result(); as history) {
+  @if (!history.items.length && !busy()) { <p>Nenhum registro encontrado.</p> }
+  @for (entry of history.items; track entry.id) {
+    <article>
+      <h3>{{ entry.configuration.metadata.title || entry.title || entry.sourceUrl }}</h3>
+      <p>{{ entry.sourceUrl }} · {{ entry.createdAt | date:'dd/MM/yyyy HH:mm' }} · {{ labels[entry.status] }}</p>
+      @if (entry.filePath) {
+        <p>{{ entry.filePath }} · {{ entry.fileAvailable ? 'Arquivo disponível' : 'Arquivo indisponível' }}</p>
+      }
+      <details>
+        <summary>Configuração da conversão</summary>
+        <ul>
+          <li>Qualidade: {{ entry.configuration.quality }} kb/s</li>
+          @if (entry.configuration.startMs != null && entry.configuration.endMs != null) {
+            <li>Trecho: {{ entry.configuration.startMs / 1000 }} a {{ entry.configuration.endMs / 1000 }} s</li>
+          }
+          @if (entry.configuration.destinationDisplayPath; as destination) { <li>Destino: {{ destination }}</li> }
+          @if (entry.configuration.fileName; as filename) { <li>Nome solicitado: {{ filename }}</li> }
+          @if (entry.configuration.metadata.title; as value) { <li>Título: {{ value }}</li> }
+          @if (entry.configuration.metadata.artist; as value) { <li>Artista: {{ value }}</li> }
+          @if (entry.configuration.metadata.album; as value) { <li>Álbum: {{ value }}</li> }
+          @if (entry.configuration.metadata.genre; as value) { <li>Gênero: {{ value }}</li> }
+          @if (entry.configuration.metadata.year; as value) { <li>Ano: {{ value }}</li> }
+          @if (entry.configuration.metadata.trackNumber; as value) { <li>Faixa: {{ value }}</li> }
+          @if (entry.configuration.coverSource; as cover) { <li>Capa: {{ cover === 'original' ? 'Imagem original' : 'Imagem local' }}</li> }
+          @if (entry.configuration.organizeByArtistAlbum) { <li>Organização por artista e álbum ativada</li> }
+        </ul>
+      </details>
+      @if (pendingRemoval()?.id === entry.id) {
+        <p>Remover este registro do histórico? O arquivo associado será preservado.</p>
+        <button type="button" [disabled]="busy()" (click)="remove()">Confirmar remoção</button>
+        <button type="button" [disabled]="busy()" (click)="pendingRemoval.set(null)">Cancelar</button>
+      } @else {
+        <button type="button" [disabled]="busy()" (click)="pendingRemoval.set(entry)">Remover registro</button>
+      }
+    </article>
+  }
+  @if (history.total > size) {
+    <nav aria-label="Páginas do histórico">
+      <button type="button" [disabled]="busy() || page() === 0" (click)="load(page() - 1)">Anterior</button>
+      <span>Página {{ page() + 1 }} · {{ history.total }} registros</span>
+      <button type="button" [disabled]="busy() || (page() + 1) * size >= history.total" (click)="load(page() + 1)">Próxima</button>
+    </nav>
+  }
+}
