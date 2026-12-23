@@ -116,6 +116,7 @@ class QueueRepository {
             case "DESTINATION_VOLUME_UNSUPPORTED" -> "O volume não é compatível com a publicação segura.";
             case "TEMPORARY_PROTECTION_FAILED" -> "Não foi possível proteger os arquivos temporários.";
             case "INSUFFICIENT_STORAGE" -> "Espaço disponível insuficiente.";
+            case "COVER_UNAVAILABLE" -> "A capa preparada está indisponível.";
             default -> "Não foi possível converter o áudio.";
         };
         var task = new Task(UUID.fromString(row.getString("id")), source.title(), row.getString("source_url"),

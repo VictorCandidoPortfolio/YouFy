@@ -84,7 +84,7 @@ class LoopbackFilter extends OncePerRequestFilter {
             reject(response, 403, "ACCESS_DENIED", "Acesso local negado.");
             return;
         }
-        boolean jsonUpload = "POST".equals(request.getMethod()) && acceptsJson(request);
+        boolean jsonUpload = "POST".equals(request.getMethod()) && acceptsBody(request);
         if (!jsonUpload && (request.getContentLengthLong() > 0 || request.getHeader("Transfer-Encoding") != null)) {
             reject(response, 413, "REQUEST_TOO_LARGE", "A requisição não aceita conteúdo.");
             return;
@@ -94,10 +94,10 @@ class LoopbackFilter extends OncePerRequestFilter {
 
     private void preflight(HttpServletRequest request, HttpServletResponse response) throws IOException {
         String path = request.getRequestURI();
-        boolean post = (acceptsJson(request) || path.matches("/api/v1/tasks/[0-9a-fA-F-]{36}/(?:cancel|retry)"))
+        boolean post = (acceptsBody(request) || path.equals("/api/v1/covers") || path.matches("/api/v1/tasks/[0-9a-fA-F-]{36}/(?:cancel|retry)"))
             && headers(request, "Access-Control-Request-Method").equals(List.of("POST"));
         var permittedHeaders = new java.util.HashSet<>(java.util.Set.of("x-youfy-session"));
-        if (post && acceptsJson(request)) permittedHeaders.add("content-type");
+        if (post && acceptsBody(request)) permittedHeaders.add("content-type");
         if (post && "/api/v1/tasks".equals(path)) permittedHeaders.add("idempotency-key");
         var requestedHeaders = headers(request, "Access-Control-Request-Headers").stream()
             .flatMap(header -> java.util.Arrays.stream(header.split(",")))
@@ -117,7 +117,8 @@ class LoopbackFilter extends OncePerRequestFilter {
         return Collections.list(request.getHeaders(name));
     }
 
-    private static boolean acceptsJson(HttpServletRequest request) {
+    private static boolean acceptsBody(HttpServletRequest request) {
+        if ("/api/v1/covers".equals(request.getRequestURI())) return request.getQueryString() == null;
         return java.util.Set.of("/api/v1/imports", "/api/v1/tasks/preview", "/api/v1/tasks", "/api/v1/exports/zip").contains(request.getRequestURI());
     }
 

@@ -13,13 +13,21 @@ public class AudioSource {
     }
     private final ImportSessions sessions;
     private final YtDlpImportSource adapter;
+    private final ImportSource imports;
 
-    AudioSource(ImportSessions sessions, YtDlpImportSource adapter) {
+    AudioSource(ImportSessions sessions, YtDlpImportSource adapter, ImportSource imports) {
         this.sessions = sessions;
         this.adapter = adapter;
+        this.imports = imports;
     }
 
     public Optional<Item> find(UUID id) { return sessions.audioItem(id); }
+    public byte[] originalImage(UUID id) throws Exception {
+        var uri = sessions.image(id);
+        if (uri == null) return null;
+        var image = imports.thumbnail(uri);
+        return image == null ? null : image.bytes();
+    }
     public Path extract(Item item, Path workspace) throws IOException, InterruptedException {
         return extract(item, workspace, () -> false);
     }

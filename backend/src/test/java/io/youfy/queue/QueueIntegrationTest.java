@@ -34,7 +34,7 @@ class QueueIntegrationTest {
             return mock;
         }
         @Bean @Primary QueueWork testWork() {
-            return new QueueWork(null) {
+            return new QueueWork(null, null) {
                 @Override void verifyDestination(Publications publications, tools.jackson.databind.JsonNode configuration) { }
                 @Override IndividualConversion.Output perform(QueueRepository.Attempt attempt, BooleanSupplier cancelled, IntConsumer progress) throws Exception {
                     progress.accept(40);

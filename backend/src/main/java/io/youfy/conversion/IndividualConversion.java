@@ -36,6 +36,14 @@ public class IndividualConversion {
 
     public Output convert(AudioSource.Item item, ConversionOptions options, boolean acknowledged, IntConsumer progress,
                           java.util.function.BooleanSupplier cancelled) throws IOException, InterruptedException {
+        return convert(item, options, acknowledged, progress, cancelled, java.util.Map.of(), directory -> null);
+    }
+
+    @FunctionalInterface public interface CoverCopy { Path copy(Path directory) throws IOException; }
+
+    public Output convert(AudioSource.Item item, ConversionOptions options, boolean acknowledged, IntConsumer progress,
+                          java.util.function.BooleanSupplier cancelled, java.util.Map<String, String> tags, CoverCopy cover)
+        throws IOException, InterruptedException {
         var validated = new ConversionOptions(options.quality(), options.startMs(), options.endMs(), item.durationMs());
         if (!acknowledged) throw new IllegalArgumentException(validated.warning(item.audioBitrate()));
         Path tools = Mp3Encoder.toolsDirectory(media);
@@ -44,6 +52,7 @@ public class IndividualConversion {
         try {
             Path directory = StoragePaths.privateDirectory(temporary, "conversion-");
             output = new Output(directory, lease);
+            Path picture = cover.copy(directory);
             progress.accept(0);
             var spaceExceeded = new java.util.concurrent.atomic.AtomicBoolean();
             Path candidate = output.file();
@@ -66,7 +75,7 @@ public class IndividualConversion {
             try {
                 new Mp3Encoder(tools).encode(audio, candidate, validated, value -> {
                     if (value == 100) progress.accept(100);
-                }, stop);
+                }, stop, tags, picture);
             } catch (IOException error) {
                 if (spaceExceeded.get()) throw new StoragePaths.Failure("INSUFFICIENT_STORAGE");
                 throw error;

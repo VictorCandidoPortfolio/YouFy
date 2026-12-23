@@ -53,8 +53,11 @@ paths:
   /covers:
     post:
       operationId: uploadCover
+      description: Prepara PNG/JPEG local em binário ou a imagem original do item identificado na consulta, com corpo vazio.
+      parameters:
+        - { name: importItemId, in: query, schema: { type: string, format: uuid } }
       requestBody:
-        required: true
+        required: false
         content:
           application/octet-stream:
             schema: { type: string, format: binary }
@@ -308,8 +311,8 @@ components:
         artist: { type: string }
         album: { type: string }
         genre: { type: string }
-        year: { type: integer }
-        trackNumber: { type: integer }
+        year: { type: integer, minimum: 1, maximum: 9999 }
+        trackNumber: { type: integer, minimum: 1, maximum: 2147483647 }
     Conversion:
       type: object
       required: [importItemId, quality, metadata, organizeByArtistAlbum]
@@ -319,8 +322,8 @@ components:
         startMs: { type: integer }
         endMs: { type: integer }
         metadata: { $ref: '#/components/schemas/Metadata' }
-        coverSource: { type: string }
-        coverId: { type: string, format: uuid }
+        coverSource: { type: string, enum: [local, original] }
+        coverId: { type: string, format: uuid, description: Identificador de capa preparada junto com coverSource. }
         destinationGrantId: { type: string, format: uuid }
         fileName: { type: string }
         organizeByArtistAlbum: { type: boolean }

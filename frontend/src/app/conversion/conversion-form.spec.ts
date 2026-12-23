@@ -21,6 +21,7 @@ describe('conversion form', () => {
     vi.stubGlobal('fetch', fetch);
     window.youfy = {
       chooseDestination: async () => ({ status: 'cancelled' }),
+      chooseCover: async () => ({ cancelled: true }),
       saveExport: async () => ({ cancelled: true, saved: false }),
       getConnection: async () => ({ status: 'ready', baseUrl: 'http://127.0.0.1:1/api/v1', sessionToken: 'fixture' }),
       onBackendStatus: () => () => undefined,

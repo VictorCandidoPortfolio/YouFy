@@ -1,13 +1,17 @@
+import type { Metadata } from '../metadata/metadata';
+
 export const rates = [128, 192, 256, 320] as const;
 export interface ConversionItem {
   importItemId: string;
   quality: number;
   startMs?: number;
   endMs?: number;
-  metadata: Record<string, unknown>;
+  metadata: Metadata;
   organizeByArtistAlbum: boolean;
   destinationGrantId?: string;
   fileName?: string;
+  coverSource?: 'local' | 'original';
+  coverId?: string;
   qualityWarningAcknowledged?: boolean;
 }
 export interface Validation { importItemId: string; errors: string[]; warnings: string[]; }

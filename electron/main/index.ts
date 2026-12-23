@@ -4,6 +4,7 @@ import { readFile, realpath } from 'node:fs/promises';
 import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { BackendProcess, validSender } from './bootstrap';
 import { chooseDestination, exportSelection, saveExport } from './storage';
+import { readCover } from './cover';
 
 const url = 'app://youfy';
 const routes = new Set(['/', '/importacao', '/fila', '/historico', '/configuracoes']);
@@ -124,6 +125,12 @@ async function start(): Promise<void> {
     if (args.length || !window || !validSender(window, event)) throw new Error('IPC negado.');
     const result = await dialog.showOpenDialog(window, { title: 'Escolher pasta de destino', properties: ['openDirectory'] });
     return chooseDestination(result.canceled ? undefined : result.filePaths[0], path => backend.control('chooseDestination', { path }));
+  });
+  ipcMain.handle('youfy:cover', async (event, ...args: unknown[]) => {
+    if (args.length || !window || !validSender(window, event)) throw new Error('IPC negado.');
+    const result = await dialog.showOpenDialog(window, { title: 'Escolher imagem de capa',
+      properties: ['openFile'], filters: [{ name: 'PNG e JPEG', extensions: ['png', 'jpg', 'jpeg'] }] });
+    return readCover(result.canceled ? undefined : result.filePaths[0]);
   });
   ipcMain.handle('youfy:save-export', async (event, ...args: unknown[]) => {
     if (args.length !== 1 || !window || !validSender(window, event)) throw new Error('IPC negado.');

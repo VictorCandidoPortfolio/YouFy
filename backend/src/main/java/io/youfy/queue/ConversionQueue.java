@@ -3,6 +3,8 @@ package io.youfy.queue;
 import io.youfy.conversion.ConversionPreviewController;
 import io.youfy.foundation.DatabaseWrites;
 import io.youfy.importing.AudioSource;
+import io.youfy.metadata.AudioMetadata;
+import io.youfy.metadata.Covers;
 import io.youfy.storage.Publications;
 import io.youfy.storage.StoragePaths;
 import jakarta.annotation.PreDestroy;
@@ -36,6 +38,7 @@ class ConversionQueue {
     private final AudioSource sources;
     private final QueueWork work;
     private final Publications publications;
+    private final Covers covers;
     private final JsonMapper json = JsonMapper.builder().build();
     private final QueueEvents events = new QueueEvents();
     private final UUID generation = UUID.randomUUID();
@@ -45,12 +48,13 @@ class ConversionQueue {
     private long sequence;
     private boolean closing;
 
-    ConversionQueue(QueueRepository repository, DatabaseWrites writes, AudioSource sources, QueueWork work, Publications publications) {
+    ConversionQueue(QueueRepository repository, DatabaseWrites writes, AudioSource sources, QueueWork work, Publications publications, Covers covers) {
         this.repository = repository;
         this.writes = writes;
         this.sources = sources;
         this.work = work;
         this.publications = publications;
+        this.covers = covers;
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -91,13 +95,19 @@ class ConversionQueue {
                 var payload = batch.path("items").get(index);
                 try {
                     var options = ConversionPreviewController.options(payload, source.get());
+                    AudioMetadata.parse(payload.path("metadata"));
+                    var cover = covers.validate(payload, id);
                     if (!payload.path("qualityWarningAcknowledged").asBoolean(false)) {
                         rejected.add(new Rejection(id, List.of("QUALITY_CONFIRMATION_REQUIRED"),
                             List.of(options.warning(source.get().audioBitrate()))));
                         continue;
                     }
                     var config = publications.configuration(payload, source.get().title(), source.get().videoId());
-                    accepted.add(repository.create(source.get(), options, config.toString(), null).task());
+                    config.remove("coverId");
+                    if (cover != null) config.put("coverId", cover.toString());
+                    var task = repository.create(source.get(), options, config.toString(), null).task();
+                    covers.link(task.id(), cover);
+                    accepted.add(task);
                     remaining--;
                 } catch (IllegalArgumentException e) { rejected.add(reject(id, e.getMessage())); }
             }
@@ -127,8 +137,11 @@ class ConversionQueue {
         var previous = require(id);
         if (closing || previous.task().status() != QueueRepository.State.FAILED || repository.retried(id)
             || repository.activeCount() >= MAX_ACTIVE) throw new Conflict();
-        var task = writes.inTransaction(() ->
-            repository.create(previous.source(), previous.options(), previous.configuration(), id).task());
+        var task = writes.inTransaction(() -> {
+            var created = repository.create(previous.source(), previous.options(), previous.configuration(), id).task();
+            covers.copyLink(id, created.id());
+            return created;
+        });
         emit("task.created", task);
         dispatch();
         return task;
@@ -185,6 +198,7 @@ class ConversionQueue {
         } catch (Exception e) {
             if (e instanceof InterruptedException) Thread.currentThread().interrupt();
             if (e instanceof StoragePaths.Failure storageFailure) failure = storageFailure.getMessage();
+            if (e instanceof java.io.IOException && "COVER_UNAVAILABLE".equals(e.getMessage())) failure = e.getMessage();
             if (reserved && !published) published = publications.published(prepared);
         } finally {
             try {

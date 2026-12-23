@@ -25,9 +25,13 @@ class ImportHttpTest {
             return new ImportSource() {
                 public Batch inspect(YouTubeLink link) {
                     return new Batch(List.of(new Video(link.id(), "Fixture", null, 1000L,
-                        URI.create("https://i.ytimg.com/fixture.jpg"), null, null)), false, false);
+                        URI.create("https://i.ytimg.com/fixture.jpg"), java.util.Map.of("title", "Fixture"), null)), false, false);
                 }
-                public Thumbnail thumbnail(URI uri) { return new Thumbnail(new byte[]{1, 2}, "image/jpeg"); }
+                public Thumbnail thumbnail(URI uri) throws Exception {
+                    var bytes = new java.io.ByteArrayOutputStream();
+                    javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(8, 6, java.awt.image.BufferedImage.TYPE_INT_RGB), "png", bytes);
+                    return new Thumbnail(bytes.toByteArray(), "image/png");
+                }
             };
         }
     }
@@ -58,6 +62,8 @@ class ImportHttpTest {
                     var entry = view.path("items").get(0);
                     assertEquals("Fixture", entry.path("title").asString());
                     assertFalse(entry.has("thumbnail"));
+                    assertEquals("Fixture", entry.path("suggestedMetadata").path("title").asString());
+                    assertFalse(entry.path("suggestedMetadata").has("artist"));
                     item = entry.path("id").asString();
                     break;
                 }
@@ -67,9 +73,21 @@ class ImportHttpTest {
             String image = base + "/items/" + item + "/thumbnail";
             var response = client.send(auth(image, renderer).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
             assertEquals(200, response.statusCode());
-            assertEquals("image/jpeg", response.headers().firstValue("Content-Type").orElseThrow());
+            assertEquals("image/png", response.headers().firstValue("Content-Type").orElseThrow());
             assertEquals(403, client.send(HttpRequest.newBuilder(URI.create(image)).build(),
                 HttpResponse.BodyHandlers.discarding()).statusCode());
+            String coverUrl = base.replace("/imports", "/covers");
+            var invalidCover = client.send(auth(coverUrl, renderer).header("Content-Type", "application/octet-stream")
+                .POST(HttpRequest.BodyPublishers.ofByteArray(new byte[]{1, 2})).build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals(400, invalidCover.statusCode());
+            assertEquals("INVALID_COVER_IMAGE", json.readTree(invalidCover.body()).path("code").asString());
+            var local = client.send(auth(coverUrl, renderer).header("Content-Type", "application/octet-stream")
+                .POST(HttpRequest.BodyPublishers.ofByteArray(response.body())).build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals(201, local.statusCode(), local.body());
+            var original = client.send(auth(coverUrl + "?importItemId=" + item, renderer)
+                .POST(HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals(201, original.statusCode(), original.body());
+            var originalId = json.readTree(original.body()).path("id").asString();
             String previewUrl = base.replace("/imports", "/tasks/preview");
             var batch = """
                 {"items":[
@@ -81,6 +99,12 @@ class ImportHttpTest {
             assertEquals(200, preview.statusCode(), preview.body());
             var results = json.readTree(preview.body()).path("items");
             assertTrue(results.get(0).path("errors").isEmpty());
+            var validCover = post(client, previewUrl, renderer, batch.replace("\"metadata\":{}",
+                "\"metadata\":{},\"coverSource\":\"original\",\"coverId\":\"" + originalId + "\""));
+            assertTrue(json.readTree(validCover.body()).path("items").get(0).path("errors").isEmpty());
+            var mixedCover = post(client, previewUrl, renderer, batch.replace("\"metadata\":{}",
+                "\"metadata\":{},\"coverSource\":\"local\",\"coverId\":\"" + originalId + "\""));
+            assertEquals("COVER_UNAVAILABLE", json.readTree(mixedCover.body()).path("items").get(0).path("errors").get(0).asString());
             assertEquals("QUALITY_UNKNOWN", results.get(0).path("warnings").get(0).asString());
             assertEquals("IMPORT_ITEM_UNAVAILABLE", results.get(1).path("errors").get(0).asString());
             var invalid = post(client, previewUrl, renderer, batch.replace("500", "1500"));

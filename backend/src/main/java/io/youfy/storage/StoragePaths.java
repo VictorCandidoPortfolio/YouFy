@@ -111,8 +111,9 @@ public final class StoragePaths {
         };
     }
 
-    static void verifyPrivate(Path path) throws IOException {
+    public static void verifyPrivate(Path path) throws IOException {
         if (WINDOWS) {
+            identity(path);
             var view = Files.getFileAttributeView(path, AclFileAttributeView.class, NOFOLLOW_LINKS);
             if (view == null) throw new Failure("TEMPORARY_PROTECTION_FAILED");
             var owner = view.getOwner();

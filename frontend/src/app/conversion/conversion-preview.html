@@ -26,10 +26,28 @@
       </label>
       <label><input type="checkbox" [checked]="draft(item.id).organize"
                     (change)="update(item.id, {organize: $any($event.target).checked})"> Organizar por artista e álbum</label>
+      @for (field of metadataFields; track field.key) {
+        <label>{{ field.label }}
+          <input [attr.inputmode]="field.key === 'year' || field.key === 'trackNumber' ? 'numeric' : null"
+                 maxlength="2048" [value]="fields(item)[field.key]"
+                 (input)="editField(item, field.key, $any($event.target).value)">
+        </label>
+      }
+      <div aria-label="Capa">
+        @if (item.thumbnailAvailable) {
+          <button type="button" [disabled]="preparingCover() || sending()" (click)="chooseCover(item, 'original')">Usar imagem original</button>
+        }
+        <button type="button" [disabled]="preparingCover() || sending()" (click)="chooseCover(item, 'local')">Escolher capa local</button>
+        @if (covers()[item.id]; as cover) {
+          <span>{{ cover.name }}</span>
+          <button type="button" [disabled]="preparingCover() || sending()" (click)="clearCover(item.id)">Remover capa</button>
+        }
+        @if (coverError()[item.id]; as message) { <p role="alert">{{ message }}</p> }
+      </div>
     </fieldset>
   }
   <p>Deixe início e fim vazios para usar o áudio integral.</p>
-  <button type="button" [disabled]="busy()" (click)="preview()">Validar prévia</button>
+  <button type="button" [disabled]="busy() || preparingCover()" (click)="preview()">Validar prévia</button>
   @if (busy()) { <p role="status">Validando configuração…</p> }
   @if (error()) { <p role="alert">{{ error() }}</p> }
   @if (current(); as result) {
@@ -45,7 +63,7 @@
     }
     <div><button type="button" (click)="confirm()">Confirmar prévia</button></div>
     @if (confirmed()) {
-      <button type="button" [disabled]="sending()" (click)="send()">Enviar à fila</button>
+      <button type="button" [disabled]="sending() || preparingCover()" (click)="send()">Enviar à fila</button>
     }
   }
   @if (submissionFeedback()) { <p role="status">{{ submissionFeedback() }}</p> }

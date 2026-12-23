@@ -1,6 +1,8 @@
 package io.youfy.conversion;
 
 import io.youfy.importing.AudioSource;
+import io.youfy.metadata.AudioMetadata;
+import io.youfy.metadata.Covers;
 import io.youfy.storage.Publications;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.*;
@@ -15,11 +17,13 @@ public class ConversionPreviewController {
     private static final int BODY_LIMIT = 256 * 1024;
     private final AudioSource sources;
     private final Publications publications;
+    private final Covers covers;
     private final JsonMapper mapper = JsonMapper.builder().build();
 
-    ConversionPreviewController(AudioSource sources, Publications publications) {
+    ConversionPreviewController(AudioSource sources, Publications publications, Covers covers) {
         this.sources = sources;
         this.publications = publications;
+        this.covers = covers;
     }
 
     record Validation(UUID importItemId, List<String> errors, List<String> warnings) {}
@@ -52,6 +56,8 @@ public class ConversionPreviewController {
         try {
             var input = item.orElseThrow();
             var options = options(data, input);
+            AudioMetadata.parse(data.path("metadata"));
+            covers.validate(data, id);
             if (data.has("destinationGrantId") || data.has("fileName")) publications.configuration(data, input.title(), input.videoId());
             return new Validation(id, List.of(), List.of(options.warning(input.audioBitrate())));
         } catch (IllegalArgumentException e) { return failed(id, e.getMessage()); }

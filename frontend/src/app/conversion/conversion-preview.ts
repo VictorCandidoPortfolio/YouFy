@@ -1,8 +1,10 @@
-import { Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
 import { confirmedBatch, conversionItem, previewBatch, submitBatch, rates, type ConversionItem, type Validation } from './conversion-form';
 import { Destination } from '../storage/destination';
+import { metadataDraft, metadataFields, metadataPayload, prepareCover, type Metadata, type MetadataDraft } from '../metadata/metadata';
 
-interface Selection { id: string; title?: string; url: string; durationMs?: number; suggestedMetadata?: { artist?: string; album?: string }; }
+interface Selection { id: string; title?: string; url: string; durationMs?: number; suggestedMetadata?: Metadata; thumbnailAvailable?: boolean; }
+interface PreparedCover { coverId: string; coverSource: 'original' | 'local'; name: string; }
 interface Draft { quality: number; start: string; end: string; fileName: string; organize: boolean; }
 const defaultDraft: Draft = { quality: 192, start: '', end: '', fileName: '', organize: false };
 
@@ -15,6 +17,11 @@ export class ConversionPreview {
   readonly selection = input.required<Selection[]>();
   protected readonly rates = rates;
   protected readonly destination = inject(Destination);
+  protected readonly metadataFields = metadataFields;
+  private readonly metadata = signal<Record<string, MetadataDraft>>({});
+  protected readonly covers = signal<Record<string, PreparedCover | undefined>>({});
+  protected readonly preparingCover = signal(false);
+  protected readonly coverError = signal<Record<string, string>>({});
   private readonly drafts = signal<Record<string, Draft>>({});
   private readonly result = signal<{ signature: string; input: ConversionItem[]; items: Validation[] } | null>(null);
   private readonly acknowledged = signal<ReadonlySet<string>>(new Set());
@@ -26,18 +33,69 @@ export class ConversionPreview {
   private submission?: { body: string; key: string };
   private readonly abort = new AbortController();
   private readonly signature = computed(() => JSON.stringify([this.destination.state().selection?.grantId,
-    this.selection().map(item => [item.id, this.draft(item.id)])]));
+    this.selection().map(item => [item.id, this.draft(item.id), this.fields(item), this.covers()[item.id]])]));
   protected readonly current = computed(() => {
     const result = this.result();
     return result?.signature === this.signature() ? result : null;
   });
 
-  constructor() { inject(DestroyRef).onDestroy(() => this.abort.abort()); }
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.abort.abort());
+    effect(() => {
+      const selection = this.selection();
+      this.metadata.update(existing => {
+        const defaults = selection.filter(item => !existing[item.id]).map(item => [item.id, metadataDraft(item.suggestedMetadata)]);
+        return defaults.length ? { ...existing, ...Object.fromEntries(defaults) } : existing;
+      });
+    });
+  }
+
+  protected fields(item: Selection): MetadataDraft {
+    return this.metadata()[item.id] ?? metadataDraft(item.suggestedMetadata);
+  }
+
+  protected editField(item: Selection, field: keyof MetadataDraft, value: string): void {
+    this.metadata.update(entries => ({ ...entries, [item.id]: { ...this.fields(item), [field]: value } }));
+    this.invalidate();
+  }
+
+  protected clearCover(id: string): void {
+    this.covers.update(covers => ({ ...covers, [id]: undefined }));
+    this.coverError.update(errors => ({ ...errors, [id]: '' }));
+    this.invalidate();
+  }
+
+  protected async chooseCover(item: Selection, coverSource: 'original' | 'local'): Promise<void> {
+    if (this.preparingCover()) return;
+    this.preparingCover.set(true);
+    this.coverError.update(errors => ({ ...errors, [item.id]: '' }));
+    try {
+      let name = 'Imagem original';
+      let bytes: Uint8Array | undefined;
+      if (coverSource === 'local') {
+        const choice = await window.youfy?.chooseCover();
+        if (!choice) throw new Error('Seleção de imagem indisponível.');
+        if (choice.cancelled) return;
+        name = choice.name;
+        bytes = choice.bytes;
+      }
+      const coverId = await prepareCover(this.abort.signal, coverSource === 'original' ? item.id : undefined, bytes);
+      this.covers.update(covers => ({ ...covers, [item.id]: { coverId, coverSource, name } }));
+      this.invalidate();
+    } catch (error) {
+      if (!this.abort.signal.aborted) this.coverError.update(errors => ({ ...errors, [item.id]:
+        error instanceof Error ? error.message.replace(/^.*Error: /, '') : 'Não foi possível preparar a capa.' }));
+    } finally { this.preparingCover.set(false); }
+  }
 
   protected draft(id: string): Draft { return this.drafts()[id] ?? defaultDraft; }
 
   protected update(id: string, patch: Partial<Draft>): void {
     this.drafts.update(values => ({ ...values, [id]: { ...this.draft(id), ...patch } }));
+    this.invalidate();
+  }
+
+  private invalidate(): void {
     this.result.set(null);
     this.confirmed.set(false);
     this.error.set('');
@@ -55,11 +113,13 @@ export class ConversionPreview {
       const signature = this.signature();
       const grant = this.destination.state().selection;
       if (!grant) throw new Error('Escolha uma pasta de destino.');
-      const input = this.selection().map(({id, suggestedMetadata}) => {
+      const input = this.selection().map(item => {
+        const { id } = item;
         const draft = this.draft(id);
+        const cover = this.covers()[id];
         return { ...conversionItem(id, draft.quality, draft.start, draft.end), destinationGrantId: grant.grantId,
           fileName: draft.fileName || undefined, organizeByArtistAlbum: draft.organize,
-          metadata: { artist: suggestedMetadata?.artist, album: suggestedMetadata?.album } };
+          metadata: metadataPayload(this.fields(item)), coverId: cover?.coverId, coverSource: cover?.coverSource };
       });
       const { items } = await previewBatch({ items: input }, this.abort.signal);
       if (signature === this.signature()) this.result.set({ signature, input, items });
@@ -112,6 +172,8 @@ export class ConversionPreview {
   }
 
   protected label(code: string): string {
+    const field = this.metadataFields.find(entry => code === 'INVALID_METADATA_' + entry.key);
+    if (field) return 'Revise o campo ' + field.label + '.';
     return ({
       QUALITY_LOSS: 'A taxa escolhida pode reduzir a qualidade do áudio.',
       QUALITY_NO_GAIN: 'Uma taxa igual ou superior não recupera a qualidade da fonte.',
@@ -126,6 +188,8 @@ export class ConversionPreview {
       DESTINATION_REQUIRED: 'Escolha uma pasta de destino.',
       DESTINATION_UNAVAILABLE: 'O destino ficou indisponível. Escolha a pasta novamente.',
       INVALID_FILE_NAME: 'Use um nome de arquivo válido, sem caminhos ou nomes reservados.',
+      INVALID_COVER_SOURCE: 'Escolha novamente a origem da capa.',
+      COVER_UNAVAILABLE: 'A capa expirou ou está indisponível. Escolha-a novamente.',
     } as Record<string, string>)[code] ?? code;
   }
 

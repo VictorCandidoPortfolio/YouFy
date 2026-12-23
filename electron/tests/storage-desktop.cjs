@@ -17,7 +17,8 @@ childProcess.spawn = (command, args, options) => spawn(command, args, { ...optio
 
 let savePath;
 let cancelDialog = false;
-dialog.showOpenDialog = async () => cancelDialog ? { canceled: true, filePaths: [] } : { canceled: false, filePaths: [output] };
+dialog.showOpenDialog = async (_window, options) => cancelDialog ? { canceled: true, filePaths: [] }
+  : { canceled: false, filePaths: [options.properties.includes('openFile') ? join(root, 'cover.png') : output] };
 dialog.showSaveDialog = async () => ({ canceled: false, filePath: savePath });
 let result = 1;
 const watchdog = setTimeout(() => { console.error('Storage desktop smoke timed out.'); app.quit(); }, 100_000);
@@ -67,6 +68,20 @@ app.on('browser-window-created', (_event, window) => {
       const items = imported.items.map((item, index) => ({ importItemId: item.id, destinationGrantId: destination.grantId,
         quality: 128, qualityWarningAcknowledged: true, fileName: 'track-' + index,
         organizeByArtistAlbum: index === 0, metadata: item.suggestedMetadata }));
+      assert.deepEqual(await run('window.youfy.chooseCover()'), { cancelled: true });
+      cancelDialog = false;
+      const [coverStatus, cover] = await run(`(async () => {
+        const connection = await window.youfy.getConnection();
+        const choice = await window.youfy.chooseCover();
+        const response = await fetch(connection.baseUrl + '/covers', {
+          method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-YouFy-Session': connection.sessionToken },
+          body: choice.bytes,
+        });
+        return [response.status, await response.json()];
+      })()`);
+      assert.equal(coverStatus, 201, JSON.stringify(cover));
+      Object.assign(items[0], { coverId: cover.id, coverSource: 'local', startMs: 500, endMs: 1500 });
+      Object.assign(items[0].metadata, { title: 'Título editado', genre: 'Jazz', year: 2024, trackNumber: 8 });
       const submit = async items => {
         const [status, batch] = await request('POST', '/tasks', { items }, true);
         assert.equal(status, 202, JSON.stringify(batch));
@@ -80,6 +95,12 @@ app.on('browser-window-created', (_event, window) => {
       const original = join(output, 'Artist', 'Album', 'track-0.mp3');
       const bytes = readFileSync(original);
       assert.ok(bytes.length > 1000);
+      const probe = JSON.parse(childProcess.execFileSync(process.env.YOUFY_STORAGE_FFPROBE,
+        ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', original], { encoding: 'utf8' }));
+      for (const [tag, value] of Object.entries({ title: 'Título editado', artist: 'Artist', album: 'Album', genre: 'Jazz', date: '2024', track: '8' })) {
+        assert.equal(probe.format.tags[tag], value);
+      }
+      assert.equal(probe.streams.find(stream => stream.disposition.attached_pic === 1)?.width, 16);
       const batch = await submit(items.slice(1, 3));
       const files = await Promise.all(batch.map(entry => poll(task(entry.id), value => value?.status === 'COMPLETED')));
       const [slow] = await submit([items[3]]);

@@ -67,6 +67,20 @@ validar novamente. Clique em **Confirmar prévia** e depois em **Enviar à fila*
 Se houver itens inválidos, revise os diagnósticos da prévia: o envio inclui
 apenas os itens válidos e confirmados.
 
+### Metadados e capa
+
+Na prévia, edite título, artista, álbum, gênero, ano e número da faixa. Os
+campos disponíveis na origem aparecem como sugestões. Você pode alterar ou
+limpar cada campo e validar novamente a prévia mantendo as edições. O nome do
+MP3 continua independente do título gravado na tag.
+
+Use **Usar imagem original** quando houver imagem da origem, ou **Escolher
+capa local** para importar PNG ou JPEG de até 10 MiB e 16 megapixels. A capa
+preparada fica na área de dados local e permanece disponível enquanto uma
+tentativa ainda precisar dela, inclusive para repetir uma falha. Após a
+conversão, confira as tags e a capa no seu reprodutor ou com
+`ffprobe -v error -show_format -show_streams caminho.mp3`.
+
 ### Fila
 
 A área **Fila** mostra o estado e o progresso atualizados por SSE. Você pode

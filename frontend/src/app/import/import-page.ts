@@ -1,9 +1,11 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { ConversionPreview } from '../conversion/conversion-preview';
+import type { Metadata } from '../metadata/metadata';
 
 interface Item {
   id: string; url: string; videoId?: string; playlistId?: string; title?: string; channel?: string;
   durationMs?: number; thumbnailAvailable?: boolean; issue?: string;
+  suggestedMetadata?: Metadata;
 }
 interface ImportResult { id: string; status: string; items: Item[]; }
 

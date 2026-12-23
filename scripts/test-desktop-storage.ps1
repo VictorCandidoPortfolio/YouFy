@@ -10,6 +10,11 @@ Add-Type -Path (Join-Path $project 'electron/tests/storage-media-fixture.cs') -O
   -OutputAssembly (Join-Path $testRoot 'yt-dlp.exe')
 & $ffmpeg[0].FullName -nostdin -v error -f lavfi -i 'sine=frequency=440:duration=2' (Join-Path $testRoot 'sample.wav')
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
+Add-Type -AssemblyName System.Drawing
+$cover = New-Object System.Drawing.Bitmap 16, 12
+try { $cover.Save((Join-Path $testRoot 'cover.png'), [System.Drawing.Imaging.ImageFormat]::Png) }
+finally { $cover.Dispose() }
+$env:YOUFY_STORAGE_FFPROBE = Join-Path $ffmpeg[0].DirectoryName 'ffprobe.exe'
 $env:YOUFY_STORAGE_FIXTURE = $testRoot
 $electron = Join-Path $project 'node_modules\electron\dist\electron.exe'
 $test = Join-Path $project 'electron\tests\storage-desktop.cjs'

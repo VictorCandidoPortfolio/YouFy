@@ -33,6 +33,19 @@ class Mp3EncoderTest {
         assertThrows(java.io.IOException.class,
             () -> encoder.encode(source, full, new ConversionOptions(192, null, null, null), progress::add));
         assertTrue(Files.size(full) > 0);
+        Path picture = folder.resolve("cover.jpg");
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(16, 12, java.awt.image.BufferedImage.TYPE_INT_RGB),
+            "jpeg", picture.toFile());
+        var tags = Map.of("title", "Título", "artist", "Artista", "album", "Álbum", "genre", "Gênero", "date", "2024", "track", "7");
+        Path tagged = folder.resolve("tagged.mp3");
+        assertEquals(20, encoder.encode(source, tagged, new ConversionOptions(192, 10_000L, 30_000L, 40_000L),
+            ignored -> {}, () -> false, tags, picture), 0.5);
+        var probe = new ProcessRunner(Map.of("ffprobe", tools.resolve("ffprobe.exe")), folder).run("ffprobe",
+            List.of("-v", "error", "-show_streams", "-show_format", "-of", "json", tagged.toString()), Duration.ofSeconds(10), () -> false);
+        var view = probe.jsonOutput();
+        tags.forEach((key, value) -> assertEquals(value, view.path("format").path("tags").path(key).asString(), key));
+        assertEquals(1, view.path("streams").get(1).path("disposition").path("attached_pic").asInt());
+        assertEquals(16, view.path("streams").get(1).path("width").asInt());
 
         Files.createDirectory(folder.resolve("tmp"));
         var origin = mock(AudioSource.class);
