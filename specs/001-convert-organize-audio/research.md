@@ -50,4 +50,6 @@ Pesquisa documental em 2026-12-22. As fontes confirmam disponibilização e faix
 
 **Alternativas consideradas.** ASAR para executáveis dificulta execução direta. NSIS-web exigiria rede no momento da instalação. jlink sem testes pode retirar módulos imprescindíveis no runtime. Atualização automática em serviço externo não é necessária.
 
+**Avaliação no build de entrega.** O `jdeps --ignore-missing-deps --multi-release 21 --print-module-deps`, aplicado às classes do JAR com `BOOT-INF/lib/*` no classpath, listou `java.base,java.compiler,java.desktop,java.instrument,java.management,java.net.http,java.prefs,java.rmi,java.scripting,java.security.jgss,java.sql.rowset,jdk.jfr,jdk.unsupported`. O conjunto é ponto de partida para um teste posterior de reflexão, provedores, HTTPS, JNI e processos filhos. O instalador usa o Temurin integral 21.0.13.1+2. O build local gera pacote NSIS sem assinatura Authenticode e registra SHA-256 para comparar o artefato recebido com o produzido.
+
 [electron-builder NSIS v26](https://www.electron.build/v26/docs/nsis/) · [Canal estável do builder](https://www.electron.build/docs/cli/) · [jlink Java 21](https://docs.oracle.com/en/java/javase/21/docs/specs/man/jlink.html) · [jdeps Java 21](https://docs.oracle.com/en/java/javase/21/docs/specs/man/jdeps.html) · [Licença FFmpeg](https://ffmpeg.org/legal.html)

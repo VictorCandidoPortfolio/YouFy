@@ -10,6 +10,7 @@ class StorageMediaFixture
         string id = url.Substring(url.LastIndexOf('=') + 1);
         if (Array.IndexOf(args, "--skip-download") >= 0)
         {
+            if (id == "unavailable") return 1;
             Console.WriteLine("{\"id\":\"" + id + "\",\"title\":\"Sample " + id + "\",\"artist\":\"Artist\",\"album\":\"Album\",\"duration\":2,\"abr\":128}");
             return 0;
         }

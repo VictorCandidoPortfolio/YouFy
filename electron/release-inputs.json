@@ -1,0 +1,13 @@
+{
+  "java": {
+    "version": "21.0.13.1+2",
+    "name": "OpenJDK21U-jre_x64_windows_hotspot_21.0.13.1_2.zip",
+    "url": "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jre_x64_windows_hotspot_21.0.13.1_2.zip",
+    "sha256": "e15ee1e54a5a3b38027a09cedfa87bc3348d7dd3ce50866dd3d9671d7fffc6c1"
+  },
+  "media": [
+    {"name":"ffmpeg-n9.1-55-g7b14643730-win64-lgpl-shared-9.1.zip","sha256":"8074ce9227bb7aed484dc2acba3973fcddab4fb37a7592facc4600ecae1f691b"},
+    {"name":"yt-dlp.exe","sha256":"4ecf269cf8d492df9a1e5c8b52658a2b531bb18cb7739045229707fa3d8c76b6"},
+    {"name":"deno-x86_64-pc-windows-msvc.zip","sha256":"efdeb5d780faba02b4af2dddaaae6b360c188f97f0e43774df56e0240b7aeade"}
+  ]
+}

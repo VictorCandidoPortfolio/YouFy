@@ -94,10 +94,12 @@ app.on('browser-window-created', (_event, window) => {
       cancelDialog = true;
       assert.deepEqual(await run('window.youfy.chooseDestination()'), { status: 'cancelled' });
       const urls = ['aaaaaaaaaaa', 'bbbbbbbbbbb', 'ccccccccccc', 'slowfixture'].map(id => 'https://www.youtube.com/watch?v=' + id);
+      urls.push('https://youtu.be/aaaaaaaaaaa', 'https://youtu.be/unavailable', 'invalida');
       const [importStatus, session] = await request('POST', '/imports', { urls });
       assert.equal(importStatus, 202);
       const [, imported] = await poll(() => request('GET', '/imports/' + session.id), ([, body]) => body.status === 'completed');
-      const items = imported.items.map((item, index) => ({ importItemId: item.id, destinationGrantId: destination.grantId,
+      assert.deepEqual(imported.items.filter(item => item.issue).map(item => item.issue), ['DUPLICATE', 'UNAVAILABLE', 'INVALID_URL']);
+      const items = imported.items.filter(item => !item.issue).map((item, index) => ({ importItemId: item.id, destinationGrantId: destination.grantId,
         quality: 128, qualityWarningAcknowledged: true, fileName: 'track-' + index,
         organizeByArtistAlbum: index === 0, metadata: item.suggestedMetadata }));
       delete items[1].quality;
@@ -123,7 +125,7 @@ app.on('browser-window-created', (_event, window) => {
         return batch.accepted;
       };
       const task = id => async () => (await request('GET', '/tasks'))[1].tasks.find(task => task.id === id);
-      const [single] = await submit([items[0]]);
+      const [single, ...batch] = await submit(items.slice(0, 3));
       const done = await poll(task(single.id), value => value?.status === 'COMPLETED' || value?.status === 'FAILED');
       assert.equal(done.status, 'COMPLETED', JSON.stringify(done));
       const original = join(output, 'Artist', 'Album', 'track-0.mp3');
@@ -135,7 +137,6 @@ app.on('browser-window-created', (_event, window) => {
         assert.equal(probe.format.tags[tag], value);
       }
       assert.equal(probe.streams.find(stream => stream.disposition.attached_pic === 1)?.width, 16);
-      const batch = await submit(items.slice(1, 3));
       const files = await Promise.all(batch.map(entry => poll(task(entry.id), value => value?.status === 'COMPLETED')));
       const [slow] = await submit([items[3]]);
       await poll(task(slow.id), value => value?.status === 'PROCESSING');

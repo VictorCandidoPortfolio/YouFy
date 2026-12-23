@@ -118,11 +118,11 @@ description: "Tarefas incrementais de implementação do YouFy"
 
 **Checkpoint e teste independente** — Instalador aprovado em Windows limpo, critérios CS-001–006 registrados e documentação atualizada.
 
-- [ ] T058 [P] Preparar manifesto de binários e licenças, recursos fora do ASAR e avaliar Java completo versus jlink em `electron/` e `scripts/`. **Dependências** — T012.
-- [ ] T059 Configurar electron-builder/NSIS com Angular, JAR, Java e ferramentas empacotadas e gerar o instalador em `electron/` e `scripts/`. **Dependências** — T042, T047, T052, T057, T058.
+- [X] T058 [P] Preparar manifesto de binários e licenças, recursos fora do ASAR e avaliar Java completo versus jlink em `electron/` e `scripts/`. **Dependências** — T012.
+- [X] T059 Configurar electron-builder/NSIS com Angular, JAR, Java e ferramentas empacotadas e gerar o instalador em `electron/` e `scripts/`. **Dependências** — T042, T047, T052, T057, T058.
 - [ ] T060 Validar instalação, atualização e desinstalação em Windows limpo, persistência de dados e encerramento dos processos em `electron/tests/` e `scripts/`. **Dependências** — T059.
-- [ ] T061 [P] Revalidar formalmente a estrutura do OpenAPI e rodar regressão do contrato completo REST/SSE/IPC, limites e hardening em `backend/src/test/`, `electron/tests/` e `frontend/src/app/`. **Dependências** — T042, T047, T052, T057.
-- [ ] T062 [P] Revisar comandos reais de desenvolvimento, testes, build, instalador e atualização em `README.md` e `specs/001-convert-organize-audio/quickstart.md`. **Dependências** — T042, T047, T052, T057.
+- [X] T061 [P] Revalidar formalmente a estrutura do OpenAPI e rodar regressão do contrato completo REST/SSE/IPC, limites e hardening em `backend/src/test/`, `electron/tests/` e `frontend/src/app/`. **Dependências** — T042, T047, T052, T057.
+- [X] T062 [P] Revisar comandos reais de desenvolvimento, testes, build, instalador e atualização em `README.md` e `specs/001-convert-organize-audio/quickstart.md`. **Dependências** — T042, T047, T052, T057.
 - [ ] T063 Registrar CS-001–006, resultados de usabilidade e revisão constitucional em `specs/001-convert-organize-audio/quickstart.md`. **Dependências** — T060, T061, T062.
 
 ## Dependências e ordem de execução

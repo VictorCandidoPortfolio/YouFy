@@ -33,6 +33,9 @@ protocol.registerSchemesAsPrivileged([{
   privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true },
 }]);
 
+const profile = app.commandLine.getSwitchValue('user-data-dir');
+if (profile && isAbsolute(profile)) app.setPath('userData', profile);
+
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
@@ -69,7 +72,7 @@ async function start(): Promise<void> {
   try {
     const media = app.isPackaged ? join(process.resourcesPath, 'media') : join(project, '.local', 'media');
     let musicDirectory: string | undefined;
-    try { musicDirectory = app.getPath('music'); } catch { /* The user can choose a destination. */ }
+    try { if (!profile) musicDirectory = app.getPath('music'); } catch { /* The user can choose a destination. */ }
     await backend.start(java, jar, data, development, media, musicDirectory);
   } catch (error) {
     backend.unavailable(error);

@@ -25,6 +25,7 @@ try {
     Invoke-BuildCheck 'npm.cmd' @('run', 'build:frontend')
     Invoke-BuildCheck 'npm.cmd' @('run', 'build:electron')
     Invoke-BuildCheck 'npm.cmd' @('run', 'test:frontend')
+    Invoke-BuildCheck 'npm.cmd' @('run', 'test:electron')
 } finally {
     Pop-Location
 }

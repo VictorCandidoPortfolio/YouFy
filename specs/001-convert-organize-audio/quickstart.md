@@ -1,27 +1,36 @@
 # Guia de desenvolvimento e validação — YouFy
 
-Este guia define comandos e resultados esperados para quando os componentes do plano existirem. Execute a partir da raiz do repositório. As rotinas citadas são interfaces planejadas para os scripts do projeto.
+Execute os comandos a partir da raiz do repositório, salvo quando indicado.
 
 ## Preparar o ambiente
 
 1. Use Windows 11 x64 e uma pasta de saída local em NTFS. Instale Git, JDK 21, Node 24 LTS e npm 11. O Maven Wrapper do projeto resolve a distribuição Maven de desenvolvimento.
-2. Disponibilize FFmpeg/ffprobe, yt-dlp e Deno de acordo com [a matriz de pesquisa](./research.md). O yt-dlp deve incluir EJS no pacote usado. Configure por caminho absoluto as ferramentas de desenvolvimento no script de verificação. Use a mesma lista de artefatos e de versões do manifesto de distribuição.
-3. Execute `java -version`, `node --version`, `npm --version`, `ffmpeg -version`, `ffprobe -version`, `yt-dlp --version` e `deno --version` nos executáveis configurados. Verifique a árvore do Maven e a versão nativa SQLite por consulta de diagnóstico em teste.
-4. A partir da raiz, execute `npm ci`. Dentro de `backend/`, execute `.\mvnw.cmd dependency:tree`. Confirme alinhamento de Hibernate core e community dialects, Flyway, JUnit Jupiter 5 e Platform correspondente, e SQLite JDBC.
+2. Execute `npm.cmd ci --cache .local/npm-cache`.
+3. Execute `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/verify-setup.ps1 -DownloadMedia`. O script verifica a procedência, a versão das ferramentas, o EJS empacotado e a árvore Maven.
 
 ## Build e execução local
 
-| Ação | Comando planejado | Resultado |
+| Ação | Comando | Resultado |
 | --- | --- | --- |
 | Compilar o backend | `.\mvnw.cmd package` em `backend/` | JAR Spring Boot gerado. |
-| Executar backend isolado de desenvolvimento | `npm run dev:backend` | Script inicia o Java usando o handshake privado do contrato, perfil e dados isolados. |
-| Executar Angular isolado | `npm run dev:frontend` | Interface de desenvolvimento com substitutos dos contratos nativos e do backend. |
-| Executar integração desktop | `npm run dev` | Angular recompila em observação, Main inicia Java, confirma readiness e abre janela local. |
+| Executar integração desktop | `npm.cmd run dev` | Angular recompila em observação e o Main inicia Java, confirma prontidão e abre a janela. |
 | Executar testes backend | `.\mvnw.cmd verify` em `backend/` | JUnit 5, Mockito e integração real com SQLite, Flyway e diretórios temporários. |
-| Executar testes UI e desktop | `npm run test:frontend` e `npm run test:desktop` | Componentes Angular, contratos IPC e fluxos desktop com dependências controladas. |
-| Gerar pacote | `npm run dist:win` | Build Angular de produção, JAR, inventário de binários, runtime e instalador NSIS. |
+| Executar testes UI e IPC | `npm.cmd run test:frontend` e `npm.cmd run test:electron` após compilar o Electron | Componentes Angular e contratos IPC. |
+| Executar regressão desktop | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/test-desktop-storage.ps1` | Fluxo integrado com mídia controlada, configuração e reabertura. |
+| Gerar pacote | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/build-installer.ps1` | Instalador NSIS x64, manifesto e SHA-256 em `dist/`. |
 
-No backend isolado, use cliente de teste autorizado pelo bootstrap. Os segredos do ambiente de desenvolvimento não devem aparecer no terminal, histórico do shell ou documentação. Para o pacote, valide em uma VM Windows limpa sem Java, Node, FFmpeg, Deno ou yt-dlp instalados. Faça smoke de instalação, atualização e desinstalação, verificando dados do usuário e processos remanescentes. Não é necessário Docker.
+Na distribuição offline, confirme o SHA-256 e instale a partir do arquivo
+`YouFy-Setup-<versão>-x64.exe`. Para atualizar, encerre o aplicativo e execute o
+instalador mais novo. Para qualificar Windows limpo, use uma VM sem ferramentas
+de desenvolvimento e confirme o primeiro início pela interface. Em uma conta
+de teste sem YouFy, o roteiro automatizado abaixo exercita instalação,
+atualização por outra versão e desinstalação com perfil isolado. O Node executa
+somente o roteiro de teste, e fica fora do PATH do aplicativo testado.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/build-installer.ps1 -SkipBuild -Version 0.1.1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/test-installer.ps1 -Installer dist/YouFy-Setup-0.1.0-x64.exe -UpgradeInstaller dist/YouFy-Setup-0.1.1-x64.exe
+```
 
 ## Validação ponta a ponta
 
@@ -40,6 +49,43 @@ Use amostras sintéticas de mídia e respostas controladas dos adaptadores na au
 | Reconexão | Interromper o SSE durante mudanças e restaurar com a mesma geração e após reinício do backend. | Snapshot e eventos reconciliam sem regressão de estado ou duplicação; navegação continua disponível. |
 | Fronteiras | Exercitar rotas e IPC com origem/remetente inválidos, destino sem autorização, URL fora do escopo e imagem acima dos limites. | Rejeições controladas, sem chamadas externas ou escritas indevidas. |
 | Usabilidade | Convidar cinco participantes; cronometrar interação para importar um vídeo autorizado e localizar o download. | Quatro ou mais completam em até três minutos de interação, com tempo de processamento excluído. CS-006. |
+
+## Registro da validação final
+
+| Critério | Evidência | Situação |
+| --- | --- | --- |
+| CS-001 | O teste desktop controlado classificou inválida, indisponível e repetida no mesmo lote e retornou os itens válidos. | Automatizado |
+| CS-002 | O lote desktop produziu três MP3. `Mp3EncoderTest` verificou separadamente o recorte de 10 a 30 s com duração de 19,5 a 20,5 s. | Automatizado com mídia sintética |
+| CS-003 | `QueueExecutorTest` verificou o limite efetivo e uma redução em execução. Os cenários de fila e desktop exercitaram falha, cancelamento e navegação. | Automatizado |
+| CS-004 | A regressão verificou preservação em colisão, cancelamento sem saída e limpeza de staging e intermediários nas amostras automatizadas. | Automatizado |
+| CS-005 | O desktop recuperou os três ajustes após reinício e removeu um registro filtrado preservando o MP3. | Automatizado |
+| CS-006 | O critério exige cinco participantes, com no mínimo quatro concluindo o roteiro em até três minutos de interação. | Pendente de participantes |
+
+As suítes finais passaram com 25 testes no backend, 13 no Angular e 6 no
+Electron. A suíte Java incluiu a validação estrutural OpenAPI 3.0.3 e a
+resolução das referências locais. A regressão desktop usou mídia controlada.
+
+A revisão de código conferiu a separação entre o Electron e as regras Java,
+entradas validadas, credenciais de sessão fora dos argumentos e dos logs,
+saídas sem sobrescrita e documentação em português. A revisão de distribuição
+a terceiros deve incluir a cadeia de licenças e os fontes correspondentes dos
+artefatos efetivamente distribuídos. O pacote local não possui assinatura
+Authenticode. A qualificação em Windows limpo é registrada separadamente do
+teste automatizado feito no ambiente de desenvolvimento.
+
+Em 23/12/2026, no host Windows de desenvolvimento, o teste com diretório de
+instalação e perfil isolados confirmou a instalação da 0.1.0, a atualização
+para a 0.1.1 de teste, a preservação das preferências, o encerramento do Java
+empacotado e a desinstalação com o SQLite intacto. O aplicativo executou
+com Java e ferramentas externas fora do `PATH`. A validação em uma imagem
+Windows limpa permanece pendente em T060.
+
+Para fechar CS-006, use cinco pessoas do público-alvo. Entregue a cada
+participante a mesma tarefa e um URL cujo download foi autorizado, sem
+instruções de navegação. Registre por identificador anônimo se a pessoa
+importou o vídeo e encontrou **Salvar MP3**, o tempo total e os intervalos de
+espera. Desconte a espera antes de comparar com três minutos e registre o
+resultado agregado.
 
 ## Diagnóstico de falhas
 

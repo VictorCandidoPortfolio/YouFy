@@ -34,7 +34,7 @@ artefatos existentes, execute `verify-setup.ps1` sem essa opção.
 
 Com o ambiente verificado, execute `npm.cmd run dev` na raiz. A rotina compila
 o backend e a interface, inicia o desktop e recompila a interface durante o
-desenvolvimento. Na primeira execução, o pacote pode baixar o runtime Electron.
+desenvolvimento. O `npm ci` prepara o Electron usado no desenvolvimento.
 O Electron confirma a prontidão autenticada do backend antes de abrir a janela.
 Confira a mensagem “Backend local conectado” e navegue pelas quatro áreas. Ao
 fechar a janela, o backend encerra e libera a porta e o lock da área de dados.
@@ -149,3 +149,23 @@ em `.local/` e o FFmpeg instalado pelo script de preparação.
 
 Veja o [plano](specs/001-convert-organize-audio/plan.md) e o
 [guia de validação](specs/001-convert-organize-audio/quickstart.md).
+
+## Instalador do Windows
+
+Com os pré-requisitos de desenvolvimento preparados, execute na raiz:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/build-installer.ps1
+```
+
+O build grava `dist/YouFy-Setup-0.1.0-x64.exe` e o SHA-256 ao lado. A
+preparação pode baixar insumos com versões fixadas. O instalador contém o
+Angular, o backend, o Java e os binários de mídia; a instalação é offline e
+dispensa Java, Node e ferramentas de mídia pré-instalados. O acesso ao YouTube
+continua dependendo de rede.
+
+Para atualizar, feche o YouFy e execute o instalador da versão seguinte com
+o mesmo identificador de aplicativo. A desinstalação padrão preserva a área
+de dados do usuário e os arquivos de áudio. Consulte o inventário de
+componentes e a situação da validação antes de distribuir o pacote.
+[Avisos de terceiros](electron/THIRD-PARTY.md) · [Guia de validação](specs/001-convert-organize-audio/quickstart.md)
