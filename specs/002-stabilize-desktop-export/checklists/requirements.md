@@ -37,3 +37,5 @@
 - As referências a Windows e SQLite e o inventário de ferramentas expressam restrições solicitadas e evidências da versão anterior, sem selecionar uma solução técnica nova.
 - Premissas adotadas incluem modo individual inicial, recuperação antiga pelo histórico, retenção recuperável sem expiração silenciosa e continuação de exportação autorizada após reconciliação. Devem ser revistas no esclarecimento se o desenvolvedor preferir outro comportamento.
 - A pesquisa de assinatura, reprodução de falhas e qualificação de ferramentas continua obrigatória no planejamento.
+- Revisão de 2026-12-25 inclui HU-013-09, RF-013-026–033 e CS-013-010 para atualização independente do yt-dlp, com contrato, V10 e tarefas próprias. A disponibilidade do catálogo autenticado e da cadeia de confiança permanece gate externo explícito.
+- Correções aprovadas I3/U1/I4/U2 foram incorporadas à disputa atômica de ativação, à preservação física da anterior empacotada, aos diagnósticos por execução e aos estados de configuração sem extrator. A revisão é documental, sem execução dos testes futuros.

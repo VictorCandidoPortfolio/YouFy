@@ -61,7 +61,8 @@ specs/002-stabilize-desktop-export/
 │   ├── rest.md
 │   ├── errors.md
 │   ├── sse.md
-│   └── ipc.md
+│   ├── ipc.md
+│   └── tool-update.md
 ├── quickstart.md
 └── checklists/requirements.md
 ```
@@ -132,9 +133,15 @@ ZIP usa export_result próprio, com seleção congelada. Queda entre criação f
 
 ### Recursos e recuperação
 
-Transferir/reduzir leases do áudio retido sem liberar bytes ainda em uso ou contabilizar duas vezes. Restaurar contabilidade de áudios e estágios antes do despacho. Gerar ZIP em staging privado no volume final evita terceira cópia integral. Reservar headroom proporcional para o ZIP enquanto os áudios são retidos e verificar espaço físico por volume durante execução.
+Transferir/reduzir leases do áudio retido sem liberar bytes ainda em uso ou contabilizar duas vezes. Restaurar contabilidade de áudios e estágios antes do despacho. Gerar ZIP em staging privado no volume final evita terceira cópia integral. Separar bytes existentes/reservas dos processos ativos da previsão de capacidade para o ZIP. Durante as conversões, essa previsão é informativa e não mantém lease exclusivo que impeça concluir o próprio lote. Reservar capacidade exclusiva de geração somente quando o lote estiver READY, verificando espaço físico por volume e o orçamento agregado durante a execução.
 
 Priorizar exportações prontas que liberam retenção antes de novos downloads. Não segurar o semáforo enquanto aguarda conversões, recursos ou decisão. Falta de espaço mantém trabalho aguardando e informa exportação/descarte necessários, sem apagar recuperáveis. Resíduos após crash contam no orçamento até limpeza comprovada.
+
+Comprovar progresso por etapas com 1.400 MiB retidos, última entrada de 1.024 MiB e áudio novo de 400 MiB. A fase de conversão usa 2.824 MiB, e retenção mais ZIP de aproximadamente 1.800 MiB usa 3.600 MiB. A previsão antecipada de ZIP não pode ser adicionada como lease exclusivo aos 2.824 MiB e bloquear a conversão. Aplicar as margens reais e tamanhos de staging nos testes. Falta física real ou competição entre lotes ainda exige espera/ação segura, sem prometer progresso quando o conjunto não couber.
+
+Recuperação de áudio MISSING em tarefa COMPLETED exige confirmação explícita, ausência de áudio íntegro e de publicação comprometida e uma nova tentativa vinculada. Manter o estado da tentativa anterior. Em lote aberto, trocar apenas o participante atual. Em lote fechado, exigir novo envio e modo escolhido novamente. ZIP parcial inclui todas as faixas disponíveis e íntegras, excluindo somente falhas, cancelamentos e áudios inutilizáveis.
+
+No modo individual, agregar estados conforme data-model.md. Com trabalho ativo ou falha recuperável o lote permanece aberto. Ao finalizar sem pendências, todas exportadas levam a COMPLETED, exportadas combinadas com conversões canceladas levam a PARTIALLY_COMPLETED e todas as conversões canceladas levam a CANCELLED terminal. finished_at preenchido distingue fechamento de cancelamento recuperável de exportação.
 
 Startup ordenado por migrations, catálogo/sondas, referências persistentes, reconciliação de transferências/publicações, integridade e ACL, orçamento, limpeza de órfãos próprios, recuperação de conversões interrompidas e despacho. Rever reapWorkspaces, que hoje antecede reconciliação e limpa workspaces sem referência aos novos retidos.
 
@@ -181,6 +188,7 @@ Esta sequência orienta tarefas futuras, sem implementá-las nesta etapa.
 | RF-013-017–020 | R07–R08, retenção/publicação/concessão | CS-013-006, recuperação sem reconversão. |
 | RF-013-021–023 | R09, queue/store/visibilidade | CS-013-008, ordem e limpeza concorrente. |
 | RF-013-024–025 | R09, migration/history | CS-013-001/009, legado e participação em ZIP. |
+| RF-013-026–033 | R10, atualizador/registro de uso/configurações | CS-013-010, atualização, autenticidade, concorrência, rollback e SAC. |
 
 ## Riscos e gates finais
 
@@ -197,3 +205,43 @@ Esta sequência orienta tarefas futuras, sem implementá-las nesta etapa.
 | Nova rota aberta ou negada indevidamente | Testes de LocalApi e preflight por contrato. |
 
 Verificação constitucional após desenho aprovada, sem exceções. A geração de tarefas pode seguir com os gates registrados. Distribuição Windows permanece pendente de evidência externa. Validação futura em [quickstart.md](./quickstart.md).
+
+## Extensão de 2026-12-25 — atualização independente do yt-dlp
+
+HU-013-09 acrescenta somente a atualização manual do extrator. A decisão anterior de não fazer atualização autônoma continua válida. Regras e pesquisa em R10, dados em data-model.md e contrato em [tool-update.md](./contracts/tool-update.md).
+
+### Responsabilidades e caminhos
+
+Manter regras no backend. Acrescentar ToolUpdateService, ToolInstallationRepository e ToolUsageRegistry em backend/src/main/java/io/youfy/foundation/, reutilizando ProcessRunner, diagnóstico, JCA e verificação Windows qualificada da US1. ToolCatalog passa a resolver a seleção efetiva do yt-dlp por execução e a expor sua versão, origem e geração. Versões de outras ferramentas continuam determinadas pelo pacote.
+
+YtDlpImportSource adquire lease antes de inspeção/download, recebe caminho absoluto/digest/geração imutáveis e libera depois do encerramento dos filhos. O gate de atualização é único para ambas as operações e não depende do semáforo de ZIP. Espera por usuários não ocupa worker de conversão nem cancela importações/downloads existentes. A fila pode continuar convertendo material já obtido com FFmpeg.
+
+ConversionQueue e ImportSessions consultam o gate antes de admitir novo trabalho que usará yt-dlp. Durante a troca, mantêm esse trabalho pendente com feedback, sem despachar worker para aguardar um lock. As sondas do atualizador usam uma autorização interna exclusiva da operação. Após fechar o gate, o proprietário pode testar a candidata sem tentar adquirir o lease comum que ele próprio suspendeu.
+
+Main informa a raiz tools/yt-dlp aprovada sob dados do usuário. Renderer apenas usa REST/SSE autenticados. Acrescentar seção de versão/verificação/atualização/restauração em frontend/src/app/settings/, usando componentes e estados existentes. Nenhum acesso a arquivos ou comando genérico via IPC. Preservar qualidade, destino e simultaneidade em GET/PUT /settings.
+
+### Distribuição, autenticação e persistência
+
+Binário empacotado fica em resources/media/yt-dlp.exe. Atualização usa diretórios privados imutáveis tools/yt-dlp/versions por identidade de artefato. V10__managed_tool_updates é aditiva e não toca V1–V9. Registrar a versão empacotada após bootstrap validado, sem download retroativo. Seleção gerenciada compatível sobrevive a reinício/upgrade do YouFy.
+
+Catálogo de candidatos assinado e mantido pelo responsável é independente do instalador. Origem fixa e âncora de produção são requisitos externos de distribuição a configurar e qualificar, sem pressupor serviço em nuvem pago. O catálogo vincula release estável, hashes, arquitetura, combinação de ferramentas e provas de assinatura. Usar verificação JCA estabelecida com política fixa e chave distribuída por canal confiável. A qualificação upstream verifica os checksums assinados oficiais. Nenhum binário é executado para sondagem antes de verificar integridade, procedência e confiança Windows.
+
+Cliente de atualização tem allowlist própria, TLS, validação de DNS/endereço público e redirecionamentos, sem expandir RestrictedProxy de conteúdo. Limites, validade e sequência do catálogo estão no contrato. Download preserva ativa/anterior e usa leases de espaço. Atualizador recusa candidato não qualificado mesmo que upstream ofereça release mais recente. A ausência de chave/catálogo/cobertura SAC mantém a atualização indisponível, sem transformar esse impedimento em requisito de desligar proteção.
+
+### Troca, rollback e diagnóstico
+
+Persistir CHECK/UPDATE/ROLLBACK. Preparar e verificar candidata, fechar novas aquisições, aguardar usuários, ativar por ponteiro transacional e testar ainda sob gate. Confirmar SUCCEEDED ou restaurar anterior revalidada com ROLLED_BACK. Crash é reconciliado antes de liberar o extrator. CANCELLED só é possível antes da ativação comprometida. Não usar falha de rede ou restrição da origem como sinal automático para downgrade.
+
+O compromisso usa uma única transação com operação em WAITING_IDLE, version esperado, ausência de cancelamento confirmado e geração da ferramenta esperada, sob gate com zero usuários. O cancelamento usa a mesma serialização e incrementa version. Se vencer, nenhuma troca ocorre, inclusive quando staging já estiver renomeado. Se perder, responder TOOL_UPDATE_COMMITTED. Reconciliar somente os estágios próprios sem comprometer a seleção atual.
+
+Antes da primeira troca que torne o binário empacotado a versão anterior, preservar seus bytes em cópia privada, imutável e verificada na área gerenciada. Separar origin de storage_location. Atualizar a localização da referência somente no compromisso protegido, mantendo digest/procedência e sem duplicar o artefato. Falha de preservação bloqueia ativação. Upgrade posterior do YouFy registra/verifica seu novo pacote, sem sobrescrever a cópia recuperável nem a seleção gerenciada compatível.
+
+Registrar etapa TOOL_UPDATE, origem/destino, resultado e diagnóstico sanitizado. Publicar progresso/estado no SSE existente e recuperar por consulta. Revalidar integridade e confiança antes de rollback manual. Nenhuma versão confiável disponível deixa o extrator indisponível, preservando navegação, histórico e demais dados.
+
+Diagnósticos de cada execução usam installationId, versão, digest e geração capturados de seu lease, não uma leitura tardia da seleção atual ou do inventário inicial. A instalação lógica e o hash podem ser preservados no diagnóstico sem caminhos privados. Em ausência de versão ativa, a resposta omite activeVersion/activeOrigin e fromVersion desconhecida. availability é AVAILABLE, TEMPORARILY_BLOCKED ou UNAVAILABLE. Com o backend fundamental acessível, verificação continua permitida, atualização exige candidato qualificado/geração válida e rollback exige anterior revalidável. Representar e testar esses estados sem bloquear a edição das demais preferências.
+
+### Sequência e aceite
+
+Fundação/catálogo e mecanismos de confiança precedem o atualizador. A nova fase US9 entra antes da revisão transversal, após as histórias existentes, com testes próprios de autenticação, concorrência, interrupção e rollback. A regressão final e os dois Windows protegidos incluem atualização e restauração. RF-013-026–033 e CS-013-010 ficam rastreados às novas tarefas. Dependências externas de assinatura e origem do catálogo permanecem gates explícitos, sem declaração de resolução.
+
+Reavaliação constitucional da extensão conforme no desenho. Persistência, download, execução e interface mantêm separação de responsabilidades, restrições, limites e testes mandatórios. Nenhuma biblioteca nova de produção foi selecionada nesta etapa.

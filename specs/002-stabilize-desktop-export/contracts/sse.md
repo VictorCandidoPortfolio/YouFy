@@ -19,3 +19,5 @@ Assinar primeiro, acumular eventos após ready, buscar snapshot e aplicar soment
 Ao receber queue.cleared, remover somente os IDs comunicados. Não remover registros do histórico. Se o evento de limpeza for perdido, o próximo snapshot já omite as tarefas ocultas. Export batch terminal e retenção de resultado continuam consultáveis pelo histórico e pelas rotas de lote.
 
 Para atualização de exportação que altera a Task projetada, incrementar Task.version e publicar task.state junto do evento de lote na mesma ordenação. Contagem de eventos continua limitada e progresso da conversão permanece independente do estado de exportação.
+
+A extensão de atualização acrescenta tool.update.state e tool.update.progress conforme [tool-update.md](./tool-update.md), preservando generation/sequence globais. toolGeneration é a geração da seleção do yt-dlp, sem substituir a geração do backend. Recuperar ToolStatus por GET após reconexão e manter a assinatura única entre configurações e demais páginas.

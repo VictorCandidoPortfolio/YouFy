@@ -23,14 +23,19 @@ Complementa os códigos de armazenamento e validação atuais, preservando seu s
 | PUBLICATION_COMMITTED | Cancelamento perdeu a disputa para reserva/resultado. Consultar estado e reconciliar, sem apagar definitivo. |
 | DESTINATION_AUTHORIZATION_REQUIRED | Concessão de sessão não válida após reinício. AFTER_ACTION. |
 | EXPORT_CONFLICT, IDEMPOTENCY_CONFLICT | Estado/versão ou corpo não coincide com o comando anterior. Atualizar a consulta antes de nova decisão. |
-| NEW_SUBMISSION_REQUIRED | Lote parcial ou completo já fechado. Nova tentativa precisa de novo envio e revisão do modo. |
+| NEW_SUBMISSION_REQUIRED | Lote já fechado como COMPLETED, PARTIALLY_COMPLETED ou CANCELLED terminal. Nova tentativa precisa de novo envio e revisão do modo. |
+| RECONVERSION_CONFIRMATION_REQUIRED | Áudio necessário comprovadamente ausente/inválido de tarefa COMPLETED. A reconversão exige confirmação explícita e revalidação das condições, preservando a tentativa anterior. |
+| PARTIAL_SELECTION_MISMATCH | IDs aprovados não correspondem ao conjunto de todas as faixas disponíveis e íntegras do lote. Atualizar a confirmação, sem omitir uma faixa disponível. |
+| ADMISSION_RESPONSE_TOO_LARGE | Resposta sanitizada da admissão excederia 16 MiB UTF-8. Retornar 413 e reverter toda a admissão antes de despachar, sem tarefas órfãs. |
 | CLEAR_PREVIEW_STALE, DISCARD_CONFIRMATION_REQUIRED | Repetir a revisão da limpeza ou obter confirmação informada. |
 | DIAGNOSTIC_EXPIRED | Detalhe rotacionado, mantendo código e mensagem do resultado. |
 
 Manter INVALID_RANGE, INVALID_QUALITY, QUALITY_CONFIRMATION_REQUIRED, OUTPUT_COLLISION, DESTINATION_NOT_WRITABLE, DESTINATION_VOLUME_UNSUPPORTED, DESTINATION_UNAVAILABLE, INSUFFICIENT_STORAGE, UNSAFE_PATH e demais códigos não alterados. Erros de validação usam 400 ou 422 conforme o contrato. Falta de recurso usa 507 quando aplicável, concorrência 409 e indisponibilidade temporária 503. Não decidir categoria somente pelo status HTTP recebido da origem.
 
-O DTO de diagnóstico contém id, operationId, importItemId/taskId/batchId opcionais, stage, code, retryability, occurredAt, tool/toolVersion opcionais, exitCode opcional, outcome, truncated e safeSummary. Nome e versão devem vir do catálogo do bootstrap ou ser explicitamente desconhecidos. Resumos até 4 KiB e valores enumerados impedem persistência de saída arbitrária.
+O DTO de diagnóstico contém id, operationId, importItemId/taskId/batchId opcionais, stage, code, retryability, occurredAt, tool/toolVersion opcionais, toolInstallationId/toolDigest/toolGeneration opcionais, exitCode opcional, outcome, truncated e safeSummary. Dados da ferramenta vêm do contexto imutável da aquisição efetivamente usada naquela execução, capturado antes de iniciar o processo. Para ferramentas fixas do pacote, capturar seus dados verificados antes da execução. O catálogo de bootstrap é inventário inicial e não substitui a versão utilizada por um processo. Valores desconhecidos são omitidos explicitamente. Resumos até 4 KiB e valores enumerados impedem persistência de saída arbitrária.
 
 Preservar a exceção original em memória para encadeamento e testes. Persistir somente descrição por campos permitidos e padrões de ferramenta qualificados por versão. Remover cabeçalhos de autorização, cookies, tokens, userinfo, parâmetros sensíveis, caminhos privados e dados brutos de rede. Testar o redator com fixtures contendo esses valores, inclusive saídas truncadas e mensagens inesperadas.
 
 RestrictedProxy comunica os fatos HOST_NOT_ALLOWED, DNS_REJECTED, CONNECT_TIMEOUT, TUNNEL_TIMEOUT e CAPACITY_REJECTED como evidências internas da operação. Não flexibilizar a política nem atribuir bloqueio externo indevidamente. USER e SHUTDOWN são motivos de cancelamento, enquanto RESOURCE_LIMIT produz diagnóstico de limite/armazenamento apropriado.
+
+Acrescentar stage=TOOL_UPDATE e os códigos de atualização/restauração definidos em [tool-update.md](./tool-update.md). Eles usam as mesmas regras de sanitização, retenção e correlação. Não inferir SECURITY_BLOCKED de um erro genérico de processo ou de uma assinatura de procedência insuficiente.

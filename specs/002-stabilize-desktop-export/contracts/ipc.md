@@ -31,3 +31,5 @@ Acrescentar protocolVersion=2 ao protocolo privado no pacote v0.1.3, mantendo ap
 Propriedades JVM org.sqlite.lib.path e org.sqlite.lib.name apontam para esse artefato validado antes do datasource. O planejamento exige demonstrar biblioteca efetivamente carregada e impedir fallback para DLL não qualificada. Main e Java registram diagnóstico sanitizado de inicialização e catálogo observado. Falha anterior à interface precisa também de instrução de suporte no pacote/documentação de distribuição.
 
 O processo de assinatura é externo ao runtime e condicionado à aprovação e disponibilidade do serviço. Não armazenar certificado ou credencial de assinatura no aplicativo, no renderer ou no repositório. Nenhuma operação IPC altera a política de segurança do Windows.
+
+A atualização independente do yt-dlp usa REST/SSE conforme [tool-update.md](./tool-update.md), sem novos métodos genéricos IPC. Main acrescenta ao bootstrap privado a raiz gerenciada de ferramentas sob dados do usuário. O backend valida a seleção efetiva e coordena seu uso. Atualização não escreve recursos empacotados e não modifica a concessão de destino de áudio.
